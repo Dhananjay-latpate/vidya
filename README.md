@@ -56,6 +56,26 @@ VIDYA is a self-hosted media server built specifically for video lectures and ed
 
 ---
 
+## Deploy to Railway (production backend)
+
+1. Push this repo and connect the project in [Railway](https://railway.com) (uses `Dockerfile` + [`railway.toml`](railway.toml)).
+2. Add a **volume** mounted at **`/data`** (database, session keys, uploaded thumbnails).
+3. Set service variables (see [`.env.example`](.env.example)):
+   - `VIDYA_DATA_PATH=/data`
+   - `PORT=31415` (Railway sets `PORT`; keep in sync)
+   - `TRUST_PROXY=1`
+   - `SESSION_SECURE=true`
+4. Open the generated URL, complete **first-start** admin registration, then add course folders (mount lectures at `/media` if you attach a second volume).
+
+**Mobile client:** [dextify-org/vidya-app](https://github.com/dextify-org/vidya-app) — point it at your Railway HTTPS URL.
+
+```bash
+# CLI deploy (from repo root, after `railway login`)
+railway up -y
+```
+
+---
+
 ## Quick Start
 
 ### Windows Installer (Recommended)
