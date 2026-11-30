@@ -76,19 +76,9 @@ docker compose up -d --build
 
 ---
 
-## Mobile apps (Expo / iOS & Android)
+## Mobile apps (Android & iOS)
 
-The [`mobile/`](./mobile/) app is an **Expo** client ready for **EAS Build**:
-
-```bash
-cd mobile && npm install
-npx eas login && npx eas init
-npm run build:preview    # Android APK + iOS internal
-npm run build:android      # Play Store AAB
-npm run build:ios          # TestFlight / App Store
-```
-
-See [mobile/README.md](./mobile/README.md) for store submission and bundle IDs. The app uses your deployed server URL and `POST /api/auth/token` (JWT) for login.
+Native clients live in a **separate repo**: [dextify-org/vidya-app](https://github.com/dextify-org/vidya-app) (Capacitor 7 + React). This server repo is backend/web only. Rebrand the mobile app there (bundle id, icons, copy) and point it at your deployed Eklavya server URL.
 
 ---
 
