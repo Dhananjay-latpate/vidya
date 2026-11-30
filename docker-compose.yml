@@ -1,17 +1,15 @@
+# Local / VPS production-style run (same image Railway builds from Dockerfile)
 services:
   vidya:
-    image: ghcr.io/dextify/vidya:latest
+    build: .
+    image: vidya-server:local
     container_name: vidya
     ports:
       - "31415:31415"
     volumes:
-      - ./vidya-data:/data
-      - /path/to/your/media:/media:ro
+      - ./data:/data
+      - ${MEDIA_LIBRARY_PATH:-./media}:/media:ro
     environment:
       - VIDYA_DATA_PATH=/data
       - PORT=31415
     restart: unless-stopped
-
-volumes:
-  vidya-data:
-    driver: local
