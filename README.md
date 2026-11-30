@@ -76,6 +76,22 @@ docker compose up -d --build
 
 ---
 
+## Mobile apps (Expo / iOS & Android)
+
+The [`mobile/`](./mobile/) app is an **Expo** client ready for **EAS Build**:
+
+```bash
+cd mobile && npm install
+npx eas login && npx eas init
+npm run build:preview    # Android APK + iOS internal
+npm run build:android      # Play Store AAB
+npm run build:ios          # TestFlight / App Store
+```
+
+See [mobile/README.md](./mobile/README.md) for store submission and bundle IDs. The app uses your deployed server URL and `POST /api/auth/token` (JWT) for login.
+
+---
+
 ## Quick Start
 
 ### Windows Installer (Recommended)
