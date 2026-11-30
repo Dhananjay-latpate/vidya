@@ -8,10 +8,10 @@
 !ifndef APPVERSION
   !define APPVERSION "1.1.0"
 !endif
-!define APPNAME "VIDYA"
-!define PUBLISHER "DEXTIFY"
-!define WEBSITE "https://vidya.media"
-!define DESCRIPTION "A media server for video lectures"
+!define APPNAME "Eklavya Foundation"
+!define PUBLISHER "Eklavya Foundation"
+!define WEBSITE ""
+!define DESCRIPTION "Eklavya Foundation media server for video lectures"
 
 ; Version metadata shown in the installer's file properties dialog
 VIProductVersion "${APPVERSION}.0"
@@ -26,7 +26,7 @@ InstallDir "$PROGRAMFILES64\${APPNAME}"
 
 Name "${APPNAME}"
 OutFile "${APPNAME}-x64.exe"
-BrandingText "VIDYA"
+BrandingText "${APPNAME}"
 
 RequestExecutionLevel admin
 

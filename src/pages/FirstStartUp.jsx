@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import axios from "../api/axiosInstance.js";
 import Toast from "../components/Toast/Toast";
+import { useBrand } from "../context/BrandContext";
 import {
   ArrowBack,
   FileBlank,
@@ -12,29 +13,30 @@ import {
   Plus,
   FolderMinusSolid,
 } from "../assets";
-const Welcome = () => (
-  <motion.div
-    initial={{ opacity: 0, x: 20 }}
-    animate={{ opacity: 1, x: 0 }}
-    exit={{ opacity: 0, x: 20 }}
-    transition={{ duration: 0.3 }}
-    className="intro-container"
-  >
-    <div className="welcome">
-      <WelcomeLogo />
-    </div>
-    <div className="to">
-      <ToLogo />
-    </div>
-    <div className="vidya">VIDYA</div>
-    <div className="server-tagline">A Media Server for video lectures</div>
-    <div className="server-description">
-      The word "Vidya", meaning "knowledge" or "learning," is used in multiple
-      Indian languages. It's a common term with Sanskrit origins that has been
-      adopted by many Indian languages
-    </div>
-  </motion.div>
-);
+const Welcome = () => {
+  const { appName, tagline, welcomeDescription } = useBrand();
+  return (
+    <motion.div
+      initial={{ opacity: 0, x: 20 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: 20 }}
+      transition={{ duration: 0.3 }}
+      className="intro-container"
+    >
+      <div className="welcome">
+        <WelcomeLogo />
+      </div>
+      <div className="to">
+        <ToLogo />
+      </div>
+      <div className="vidya">{appName}</div>
+      <div className="server-tagline">{tagline}</div>
+      {welcomeDescription ? (
+        <div className="server-description">{welcomeDescription}</div>
+      ) : null}
+    </motion.div>
+  );
+};
 
 const Username = ({
   usernameInput,

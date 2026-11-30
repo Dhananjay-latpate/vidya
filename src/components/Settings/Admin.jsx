@@ -12,6 +12,7 @@ import {
   FileBlank,
 } from "../../assets";
 import axios from "../../api/axiosInstance";
+import { useBrand } from "../../context/BrandContext";
 
 const formatElapsed = (seconds) => {
   const minutes = Math.floor(seconds / 60);
@@ -20,6 +21,7 @@ const formatElapsed = (seconds) => {
 };
 
 const Admin = () => {
+  const { shortName } = useBrand();
   const [selectedUser, setSelectedUser] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isAddUserModalOpen, setIsAddUserModalOpen] = useState(false);
@@ -1025,7 +1027,7 @@ const Admin = () => {
         </div>
         {scheduleDraft.trigger === "startup" && (
           <div className="scan-schedule-next">
-            A scan runs whenever the VIDYA server starts.
+            {`A scan runs whenever the ${shortName} server starts.`}
           </div>
         )}
         {scanSchedule.nextRunAt && (

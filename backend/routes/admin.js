@@ -6,6 +6,7 @@ import {
   verifyQueryToken,
 } from "../middleware/owner.js";
 import { upload } from "../utils/imageStorage.js";
+import { findAppServerOrThrow } from "../utils/appServer.js";
 import {
   uploadImageCourse,
   register,
@@ -60,7 +61,7 @@ router.post("/scan/schedule", isAdmin, async (req, res) => {
   }
 
   try {
-    const server = await Server.findOne({ where: { name: "VIDYA" } });
+    const server = await findAppServerOrThrow();
 
     if (!server) {
       return res.status(404).json({ message: "Server not found" });

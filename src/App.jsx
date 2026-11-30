@@ -3,6 +3,7 @@ import FirstStartUp from "./pages/FirstStartUp";
 import Background from "./components/Background/Background";
 import AnimatedRoutes from "./AnimatedRoutes";
 import { AuthProvider } from "./context/AuthContext";
+import { BrandProvider } from "./context/BrandContext";
 import "./style.css";
 import axios from "./api/axiosInstance.js";
 import { BrowserRouter as Router } from "react-router-dom";
@@ -26,18 +27,22 @@ const App = () => {
   if (data === null) {
     return (
       <Router>
-        <Background />
-        <SkeletonLoader />
+        <BrandProvider>
+          <Background />
+          <SkeletonLoader />
+        </BrandProvider>
       </Router>
     );
   }
 
   return (
     <Router>
-      <AuthProvider>
-        <Background />
-        {data ? <FirstStartUp /> : <AnimatedRoutes />}
-      </AuthProvider>
+      <BrandProvider>
+        <AuthProvider>
+          <Background />
+          {data ? <FirstStartUp /> : <AnimatedRoutes />}
+        </AuthProvider>
+      </BrandProvider>
     </Router>
   );
 };

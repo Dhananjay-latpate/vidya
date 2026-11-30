@@ -25,6 +25,8 @@ import { expressSecret } from "./config/secrets.js";
 import { warmUpVideoEncoder } from "./utils/transcode.js";
 import { initHlsSessions, shutdownHlsSessions } from "./utils/hlsSession.js";
 import { scanManager } from "./utils/scanManager.js";
+import { findAppServer } from "./utils/appServer.js";
+import brandRoutes from "./routes/brand.js";
 import { DataTypes } from "sequelize";
 const SequelizeStore = sessionConnect(session.Store);
 const app = express();
@@ -122,10 +124,7 @@ const syncdb = async () => {
   console.log("Database & tables created!");
   await ensureUserPreferences();
   await ensureServerScanColumns();
-  const [server] = await Server.findOrCreate({
-    where: { name: "VIDYA" },
-    defaults: { name: "VIDYA" },
-  });
+  const server = await findAppServer();
 
   scanManager.setSchedule({
     trigger: server.scanTrigger || "disabled",
@@ -204,6 +203,12 @@ app.use(
 );
 app.use(express.static(WEB_PATH));
 
+const sessionCookieSecure = process.env.SESSION_SECURE === "true";
+
+if (process.env.TRUST_PROXY === "1") {
+  app.set("trust proxy", 1);
+}
+
 app.use(
   session({
     secret: expressSecret,
@@ -212,7 +217,7 @@ app.use(
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      secure: false,
+      secure: sessionCookieSecure,
       sameSite: "strict",
       maxAge: 24 * 60 * 60 * 1000,
     },
@@ -232,10 +237,11 @@ app.use("/api/category", categoryRoutes);
 app.use("/api/instructor", instructorRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/search", searchRoutes);
+app.use("/api/brand", brandRoutes);
 
 app.get("/isFirstStartUp", async (req, res) => {
-  const server = await Server.findAll();
-  res.status(200).json(server[0].isFirstStartUp);
+  const server = await findAppServer();
+  res.status(200).json(server.isFirstStartUp);
 });
 app.get("*", (req, res) => {
   res.sendFile(path.join(WEB_PATH, "index.html"));

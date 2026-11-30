@@ -1,6 +1,6 @@
-# Contributing to VIDYA
+# Contributing to Eklavya Foundation
 
-Thanks for contributing to VIDYA.
+Thanks for contributing to the Eklavya Foundation lecture media server.
 
 ## Before You Start
 

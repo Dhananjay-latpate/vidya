@@ -489,7 +489,7 @@ export const initHlsSessions = async () => {
 
   if (await lockedByOtherInstance()) {
     console.warn(
-      "[hls] another VIDYA instance owns the transcode scratch directory; skipping startup wipe",
+      "[hls] another server instance owns the transcode scratch directory; skipping startup wipe",
     );
   } else {
     await writeLock();

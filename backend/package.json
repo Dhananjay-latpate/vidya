@@ -1,7 +1,7 @@
 {
   "name": "vidya-server",
   "version": "1.1.0",
-  "description": "VIDYA Media Server Backend",
+  "description": "Eklavya Foundation media server backend",
   "main": "index.js",
   "type": "module",
   "scripts": {

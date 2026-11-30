@@ -1,13 +1,14 @@
 {
-  "name": "vidya",
+  "name": "eklavya-foundation",
   "version": "1.1.0",
   "private": true,
-  "description": "A Media Server for Video Lectures",
+  "description": "Eklavya Foundation — media server for video lectures",
   "workspaces": [
     "backend"
   ],
   "scripts": {
     "start": "vite",
+    "prebuild": "node scripts/sync-brand.mjs",
     "build": "vite build",
     "test": "npm run test:frontend && npm run test:backend",
     "test:frontend": "vitest run --passWithNoTests",
@@ -18,8 +19,8 @@
     "dev-server": "npm run dev -w backend"
   },
   "author": {
-    "name": "DEXTIFY",
-    "url": "https://dextify.org"
+    "name": "Eklavya Foundation",
+    "url": ""
   },
   "license": "GNU General Public License v3.0",
   "dependencies": {

@@ -1,5 +1,6 @@
 import path from "path";
-import { CourseFolder, Server } from "../models/index.js";
+import { CourseFolder } from "../models/index.js";
+import { findAppServerOrThrow } from "./appServer.js";
 import {
   normalizePath,
   scanForDirectory,
@@ -261,10 +262,8 @@ const runScan = async () => {
     }
 
     const finishedAt = new Date().toISOString();
-    await Server.update(
-      { lastScanAt: finishedAt },
-      { where: { name: "VIDYA" } },
-    );
+    const appServer = await findAppServerOrThrow();
+    await appServer.update({ lastScanAt: finishedAt });
 
     scanState.running = false;
     scanState.progress = 100;

@@ -1,7 +1,7 @@
-<h1 align="center">VIDYA Media Server</h1>
+<h1 align="center">Eklavya Foundation</h1>
 
 <p align="center">
-<b>A self-hosted, open-source media server designed exclusively for educational video content.</b>
+<b>A self-hosted media server for educational video lectures (fork of the open-source VIDYA stack).</b>
 </p>
 <p align="center">
   <img width="100%" alt="Banner image" src="https://github.com/user-attachments/assets/5d87062c-9366-4f47-8e23-91ca905906a8" />
@@ -26,9 +26,29 @@
 
 ---
 
-## What is VIDYA?
+## What is Eklavya Foundation?
 
-VIDYA is a self-hosted media server built specifically for video lectures and educational content. Unlike general-purpose media servers, VIDYA automatically scans your local folders and organizes them into structured courses — turning your scattered video files into a private, fully-featured e-learning platform.
+**Eklavya Foundation** is a rebranded deployment of the VIDYA lecture media server. It scans your media folders and organizes them into structured courses with sections and lectures—turning scattered video files into a private e-learning platform with registration, progress tracking, and admin tools.
+
+Branding lives in [`brand.config.json`](./brand.config.json) (optional overrides via `BRAND_*` env vars). See [`.env.example`](./.env.example) for production settings.
+
+### Cloud deployment (low cost)
+
+| Layer | Suggested stack |
+| ----- | ---------------- |
+| **App + API + auth + SQLite** | [Railway](https://railway.com) Docker deploy (`railway.toml`), **volume at `/data`** |
+| **Lecture files** | Container volume at **`/media`** (read-only), or sync from **Cloudflare R2** (S3-compatible, low egress with a Cloudflare custom domain) |
+| **HTTPS / CDN** | Railway domain or Cloudflare in front of your app |
+
+1. Copy `.env.example` → `.env` and set `TRUST_PROXY=1` + `SESSION_SECURE=true` when serving over HTTPS.
+2. Attach a Railway **volume** mounted at `/data`.
+3. Mount or upload lectures under `/media`, then point the admin **course folders** at that path on first setup.
+4. (Optional) Configure `R2_*` variables in `.env` for object storage backup or future direct delivery—see `.env.example`.
+
+```bash
+# Local production-like stack
+docker compose up -d --build
+```
 
 ### Key Features
 
@@ -485,7 +505,7 @@ You are free to use, modify, and distribute this software under the terms of the
 
 See [LICENSE.txt](LICENSE.txt) for the full license text.
 
-**Copyright © 2026 [DEXTIFY](https://dextify.org)**
+**Copyright © 2026 Eklavya Foundation** (upstream VIDYA © [DEXTIFY](https://dextify.org))
 
 ---
 
