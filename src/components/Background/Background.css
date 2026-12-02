@@ -1,0 +1,116 @@
+/* Editorial forest & cream — pairs with Eklavya welcome card */
+
+.background {
+  position: fixed;
+  inset: 0;
+  z-index: -3;
+  pointer-events: none;
+  overflow: hidden;
+  background-color: #f7f5f0;
+}
+
+.bg-editorial-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(31, 58, 46, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(31, 58, 46, 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 40%, #000 35%, transparent 100%);
+  opacity: 0.85;
+}
+
+.bg-editorial-grid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.35'/%3E%3C/svg%3E");
+  opacity: 0.04;
+  mix-blend-mode: multiply;
+}
+
+/* Static ambient orbs — warm sand, sage mist, terracotta blush */
+.background .circle {
+  position: fixed;
+  width: 60vw;
+  height: 60vh;
+  left: -10vw;
+  top: -10vh;
+  background: #ece4d2;
+  filter: blur(6rem);
+  z-index: -2;
+}
+
+.background .circle2 {
+  position: fixed;
+  width: 40vw;
+  height: 80vh;
+  left: -10vw;
+  top: 50vh;
+  background: #a8b5a9;
+  filter: blur(6rem);
+  transform: rotate(90.93deg);
+  z-index: -2;
+  opacity: 0.75;
+}
+
+.background .circle3 {
+  position: fixed;
+  width: 80vw;
+  height: 80vh;
+  right: -20vw;
+  top: -20vh;
+  background: #e39d4b;
+  filter: blur(7rem);
+  z-index: -2;
+  opacity: 0.35;
+}
+
+.background .circle8 {
+  position: fixed;
+  width: 80vw;
+  height: 80vh;
+  right: -36vw;
+  top: 64vh;
+  background: #6f8275;
+  filter: blur(6rem);
+  z-index: -2;
+  opacity: 0.45;
+}
+
+.background .circle4,
+.background .circle5,
+.background .circle6,
+.background .circle7 {
+  position: fixed;
+  border-radius: 100%;
+  background: linear-gradient(
+    224.47deg,
+    #d9a760 12%,
+    #6f8275 55%,
+    #1f3a2e 100%
+  );
+  filter: blur(12px);
+  z-index: -1;
+  opacity: 0.55;
+}
+
+.background .circle4 {
+  width: 13rem;
+  height: 13rem;
+}
+
+.background .circle5 {
+  width: 5rem;
+  height: 5rem;
+}
+
+.background .circle6 {
+  width: 15rem;
+  height: 15rem;
+}
+
+.background .circle7 {
+  width: 10rem;
+  height: 10rem;
+}
