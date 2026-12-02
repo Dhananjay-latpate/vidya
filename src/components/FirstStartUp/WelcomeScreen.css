@@ -1,9 +1,9 @@
-@import url("https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;600&display=swap");
+/* Editorial welcome step — self-contained card (reference ~390×760). Not nested in .first-startup-container. */
 
 .eklavya-welcome-card {
   width: 100%;
   max-width: 390px;
-  min-height: 520px;
+  min-height: 760px;
   margin: 0 auto;
   border-radius: 42px;
   background: #f7f5f0;
@@ -28,7 +28,6 @@
   color: #d9a760;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.02em;
 }
 
 .eklavya-welcome-card .eklavya-sheet {
@@ -78,11 +77,11 @@
 
 .eklavya-welcome-card .eklavya-title {
   font-family: "Playfair Display", serif;
-  font-size: clamp(1.65rem, 5vw, 2rem);
+  font-size: 36px;
   font-weight: 700;
   color: #1f3a2e;
-  margin: 8px 0;
-  line-height: 1.15;
+  margin: 4px 0 8px;
+  line-height: 1.05;
 }
 
 .eklavya-welcome-card .eklavya-subtitle {
@@ -116,7 +115,6 @@
 .eklavya-welcome-card .eklavya-dots {
   display: flex;
   gap: 6px;
-  align-items: center;
 }
 
 .eklavya-welcome-card .eklavya-dots span {
@@ -124,7 +122,6 @@
   height: 6px;
   border-radius: 999px;
   background: rgba(31, 58, 46, 0.25);
-  transition: width 0.2s ease, background 0.2s ease;
 }
 
 .eklavya-welcome-card .eklavya-dots span.active {
@@ -142,15 +139,10 @@
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
-  transition: background 0.15s ease, transform 0.1s ease;
 }
 
 .eklavya-welcome-card .eklavya-next-btn:hover {
   background: #2a4f3f;
-}
-
-.eklavya-welcome-card .eklavya-next-btn:active {
-  transform: scale(0.98);
 }
 
 .eklavya-welcome-card .eklavya-next-btn:focus-visible {
@@ -158,20 +150,8 @@
   outline-offset: 2px;
 }
 
-.first-startup-container--welcome {
-  width: auto;
-  max-width: 100%;
-  height: auto;
-  min-height: auto;
-  background: transparent;
-  border: none;
-  margin-top: 0;
-  padding: 1.5rem 1rem 2rem;
-}
-
-.startup-wrap--welcome {
-  height: auto;
-  min-height: 54rem;
-  align-items: flex-start;
-  padding-top: 2rem;
+@media screen and (max-height: 820px) {
+  .eklavya-welcome-card {
+    min-height: min(760px, calc(100dvh - 2rem));
+  }
 }

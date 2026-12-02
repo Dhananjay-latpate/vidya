@@ -2968,6 +2968,14 @@ video::-moz-media-controls {
   height: 54rem;
 }
 
+/* Welcome step: reference is a standalone card, not the frosted setup panel */
+.startup-wrap--welcome-step {
+  height: auto;
+  min-height: 100dvh;
+  padding: 1.5rem 1rem 2rem;
+  box-sizing: border-box;
+}
+
 .first-startup-container {
   width: 65%;
   height: 80%;

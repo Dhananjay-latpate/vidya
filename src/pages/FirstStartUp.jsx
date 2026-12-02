@@ -318,105 +318,110 @@ const FirstStartUp = () => {
         />
       )}
       <div
-        className={`startup-wrap${currentTab === 0 && !isChoosingFolder ? " startup-wrap--welcome" : ""}`}
+        className={
+          currentTab === 0 && !isChoosingFolder
+            ? "startup-wrap startup-wrap--welcome-step"
+            : "startup-wrap"
+        }
       >
-        <div
-          className={`first-startup-container${currentTab === 0 && !isChoosingFolder ? " first-startup-container--welcome" : ""}`}
-        >
+        {currentTab === 0 && !isChoosingFolder ? (
           <AnimatePresence mode="wait">
-            {!isChoosingFolder ? (
-              <>
-                {currentTab === 0 && (
-                  <WelcomeScreen
-                    onNext={handleNext}
-                    stepIndex={0}
-                    stepCount={tabs.length}
-                  />
-                )}
-                {currentTab === 1 && (
-                  <Username
-                    usernameInput={usernameInput}
-                    setUsernameInput={setUsernameInput}
-                    passwordInput={passwordInput}
-                    setPasswordInput={setPasswordInput}
-                  />
-                )}
-                {currentTab === 2 && (
-                  <SelectedFolders
-                    selectedFolders={selectedFolders}
-                    onAddFolder={handleAddFolder}
-                    onRemoveFolder={handleRemoveFolder}
-                  />
-                )}
-              </>
-            ) : (
-              <FileBrowser onSelect={handleFolderSelected} />
-            )}
+            <WelcomeScreen
+              key="welcome"
+              onNext={handleNext}
+              stepIndex={0}
+              stepCount={tabs.length}
+            />
           </AnimatePresence>
-          <div className="setup-buttons">
-            {(currentTab > 0 || isChoosingFolder) && (
-              <div className="back-button" onClick={handleBack}>
-                <ArrowBack /> Back
-              </div>
-            )}
-
-            {!isChoosingFolder && currentTab !== 0 && (
-              <motion.div
-                className={`${
-                  currentTab === 2 ? "finish-button" : "next-button"
-                }`}
-                onClick={currentTab === 2 ? handleFinish : handleNext}
-              >
-                <AnimatePresence mode="wait">
-                  {isSubmitting ? (
-                    // Spinner animation
-                    <motion.svg
-                      key="spinner"
-                      initial={{ rotate: 0 }}
-                      animate={{ rotate: 360 }}
-                      transition={{
-                        duration: 1,
-                        repeat: Infinity,
-                        ease: "linear",
-                      }}
-                      viewBox="0 0 50 50"
-                      className="spinny"
-                    >
-                      <circle
-                        cx="25"
-                        cy="25"
-                        r="20"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                        strokeLinecap="round"
-                        strokeDasharray="1, 60"
-                      />
-                    </motion.svg>
-                  ) : (
-                    <motion.span
-                      key={handleKey()}
-                      initial={{ x: direction * 20, opacity: 0 }}
-                      animate={{ x: 0, opacity: 1 }}
-                      exit={{ x: -direction * 20, opacity: 0 }}
-                      transition={{ duration: 0.3 }}
-                      style={{ display: "flex", alignItems: "center" }}
-                    >
-                      {currentTab === 2 ? "Finish" : "Next"}
-                      <ArrowBack
-                        style={{
-                          transform:
-                            currentTab === 2 ? "none" : "rotate(180deg)",
-                          marginLeft: 8,
-                        }}
-                      />
-                    </motion.span>
+        ) : (
+          <div className="first-startup-container">
+            <AnimatePresence mode="wait">
+              {!isChoosingFolder ? (
+                <>
+                  {currentTab === 1 && (
+                    <Username
+                      usernameInput={usernameInput}
+                      setUsernameInput={setUsernameInput}
+                      passwordInput={passwordInput}
+                      setPasswordInput={setPasswordInput}
+                    />
                   )}
-                </AnimatePresence>
-              </motion.div>
-            )}
+                  {currentTab === 2 && (
+                    <SelectedFolders
+                      selectedFolders={selectedFolders}
+                      onAddFolder={handleAddFolder}
+                      onRemoveFolder={handleRemoveFolder}
+                    />
+                  )}
+                </>
+              ) : (
+                <FileBrowser onSelect={handleFolderSelected} />
+              )}
+            </AnimatePresence>
+            <div className="setup-buttons">
+              {(currentTab > 0 || isChoosingFolder) && (
+                <div className="back-button" onClick={handleBack}>
+                  <ArrowBack /> Back
+                </div>
+              )}
+
+              {!isChoosingFolder && (
+                <motion.div
+                  className={
+                    currentTab === 2 ? "finish-button" : "next-button"
+                  }
+                  onClick={currentTab === 2 ? handleFinish : handleNext}
+                >
+                  <AnimatePresence mode="wait">
+                    {isSubmitting ? (
+                      <motion.svg
+                        key="spinner"
+                        initial={{ rotate: 0 }}
+                        animate={{ rotate: 360 }}
+                        transition={{
+                          duration: 1,
+                          repeat: Infinity,
+                          ease: "linear",
+                        }}
+                        viewBox="0 0 50 50"
+                        className="spinny"
+                      >
+                        <circle
+                          cx="25"
+                          cy="25"
+                          r="20"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="4"
+                          strokeLinecap="round"
+                          strokeDasharray="1, 60"
+                        />
+                      </motion.svg>
+                    ) : (
+                      <motion.span
+                        key={handleKey()}
+                        initial={{ x: direction * 20, opacity: 0 }}
+                        animate={{ x: 0, opacity: 1 }}
+                        exit={{ x: -direction * 20, opacity: 0 }}
+                        transition={{ duration: 0.3 }}
+                        style={{ display: "flex", alignItems: "center" }}
+                      >
+                        {currentTab === 2 ? "Finish" : "Next"}
+                        <ArrowBack
+                          style={{
+                            transform:
+                              currentTab === 2 ? "none" : "rotate(180deg)",
+                            marginLeft: 8,
+                          }}
+                        />
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                </motion.div>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

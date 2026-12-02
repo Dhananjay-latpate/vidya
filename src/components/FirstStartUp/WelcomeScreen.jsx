@@ -45,9 +45,9 @@ const WelcomeScreen = ({ onNext, stepIndex = 0, stepCount = 3 }) => (
           <p className="eklavya-subtitle">A Media Server for video lectures</p>
           <div className="eklavya-divider" />
           <p className="eklavya-description">
-            Inspired by Eklavya&apos;s dedication to learning, this platform
-            helps your community organize educational video lectures—turning
-            scattered folders into a private, structured knowledge archive.
+            In Indian tradition, Eklavya stands for self-directed learning and
+            disciplined mastery. Eklavya Foundation is a media server that
+            helps your community organize educational video lectures.
           </p>
         </div>
 
@@ -61,7 +61,7 @@ const WelcomeScreen = ({ onNext, stepIndex = 0, stepCount = 3 }) => (
             ))}
           </div>
           <button className="eklavya-next-btn" type="button" onClick={onNext}>
-            Next →
+            Next {"\u2192"}
           </button>
         </div>
       </div>
