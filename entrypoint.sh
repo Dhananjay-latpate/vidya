@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-mkdir -p /data/assets
+mkdir -p /data/assets /data/media
 
 for f in /app/defaults/*; do
   [ -f "$f" ] || continue

@@ -195,6 +195,12 @@ app.use(
   }),
 );
 
+if (process.env.TRUST_PROXY === "1") {
+  app.set("trust proxy", 1);
+}
+
+const sessionCookieSecure = process.env.SESSION_SECURE === "true";
+
 app.use(express.json());
 app.use(
   "/assets",
@@ -212,7 +218,7 @@ app.use(
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      secure: false,
+      secure: sessionCookieSecure,
       sameSite: "strict",
       maxAge: 24 * 60 * 60 * 1000,
     },
@@ -259,7 +265,7 @@ const shutdown = async (signal) => {
 process.once("SIGINT", () => shutdown("SIGINT"));
 process.once("SIGTERM", () => shutdown("SIGTERM"));
 
-app.listen(PORT, () => {
+app.listen(PORT, "0.0.0.0", () => {
   console.log(`Server is running on port ${PORT}`);
   warmUpVideoEncoder();
 });
