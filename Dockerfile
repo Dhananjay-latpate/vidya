@@ -39,6 +39,6 @@ EXPOSE 31415
 ENV VIDYA_DATA_PATH=/data
 ENV PORT=31415
 
-VOLUME ["/data"]
+# Persistent data: mount a Railway volume at /data (see railway.toml / README).
 
 ENTRYPOINT ["/entrypoint.sh"]
