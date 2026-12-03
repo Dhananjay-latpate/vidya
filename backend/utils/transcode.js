@@ -60,6 +60,9 @@ const seekBoundaryEpsilon = 0.25;
 
 const metadataCache = new Map();
 
+export const isRemoteMediaInput = (input) =>
+  typeof input === "string" && /^https?:\/\//i.test(input);
+
 /** Skip ffprobe on R2 placeholder files and tiny partial writes. */
 export const MIN_MEDIA_PROBE_BYTES = 4096;
 
@@ -144,6 +147,32 @@ const normalizeMetadata = (probe, filePath) => {
 };
 
 export const probeMedia = async (filePath, { force = false } = {}) => {
+  if (isRemoteMediaInput(filePath)) {
+    const stamp = `remote:${filePath}`;
+    const cached = metadataCache.get(filePath);
+    if (!force && cached && cached.stamp === stamp) {
+      return cached.metadata;
+    }
+    const stdout = await runFile(
+      ffprobePath,
+      [
+        "-v",
+        "error",
+        "-print_format",
+        "json",
+        "-show_streams",
+        "-show_format",
+        filePath,
+      ],
+      { timeout: 120000 },
+    );
+    const metadata = normalizeMetadata(JSON.parse(stdout), filePath);
+    if (metadata) {
+      metadataCache.set(filePath, { stamp, metadata });
+    }
+    return metadata;
+  }
+
   if (!fs.existsSync(filePath)) return null;
 
   const stamp = getFileStamp(filePath);
@@ -173,7 +202,43 @@ export const probeMedia = async (filePath, { force = false } = {}) => {
  * Best-effort duration in seconds; returns 0 when the file is not probe-ready.
  */
 export const probeFormatDuration = async (filePath) => {
-  if (!filePath || !fs.existsSync(filePath)) {
+  if (!filePath) {
+    return 0;
+  }
+
+  if (isRemoteMediaInput(filePath)) {
+    try {
+      const metadata = await probeMedia(filePath, { force: true });
+      if (metadata?.duration > 0) return metadata.duration;
+    } catch {
+      /* fall through */
+    }
+    try {
+      const stdout = await runFile(
+        ffprobePath,
+        [
+          "-v",
+          "error",
+          "-show_entries",
+          "format=duration:stream=duration",
+          "-of",
+          "json",
+          filePath,
+        ],
+        { timeout: 120000 },
+      );
+      const data = JSON.parse(stdout);
+      const formatDuration = parseFloat(data.format?.duration);
+      if (Number.isFinite(formatDuration) && formatDuration > 0) {
+        return formatDuration;
+      }
+    } catch {
+      return 0;
+    }
+    return 0;
+  }
+
+  if (!fs.existsSync(filePath)) {
     return 0;
   }
 

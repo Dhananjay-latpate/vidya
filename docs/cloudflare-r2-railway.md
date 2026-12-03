@@ -56,6 +56,9 @@ Optional:
 | `STORAGE_CDN_BASE_URL` | Optional: `https://pub-….r2.dev` (public bucket) or custom CDN domain. If unset, HLS plays via `/api/course/playback/hls/…` (works with **private** R2). |
 | `MEDIA_WORKER_INTERVAL_MS` | Worker poll interval (default `30000`) |
 | `MEDIA_WORKER_INLINE` | `true` on the main `vidya` service to process `pending` lectures in-process (no second service) |
+| `STORAGE_UPLOAD_PART_BYTES` | Multipart chunk size (default **64 MiB**; auto-raised so 30+ GiB files stay under 10,000 parts) |
+| `STORAGE_UPLOAD_CONCURRENCY` | Browser parallel PUTs to R2 (default `4`) |
+| `MEDIA_ENCODE_FROM_R2_URL` | `true` (default): FFmpeg reads master from signed R2 URL — avoids downloading 30 GiB to disk |
 
 ---
 

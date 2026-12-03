@@ -15,7 +15,13 @@ import {
   getPresignedUploadPartUrl,
   completeMultipartUpload,
   abortMultipartUpload,
+  listMultipartUploadParts,
 } from "../utils/objectStorage.js";
+import {
+  planMultipartUpload,
+  DEFAULT_PRESIGN_BATCH,
+  DEFAULT_UPLOAD_CONCURRENCY,
+} from "../utils/uploadMultipartPlan.js";
 import { markLecturePendingById } from "./mediaPipeline.js";
 import {
   updateSectionDuration,
@@ -31,7 +37,7 @@ const CANCELLABLE_MEDIA = new Set([
 ]);
 
 const pad2 = (n) => String(n).padStart(2, "0");
-const DEFAULT_PART_BYTES = 8 * 1024 * 1024;
+const MAX_PRESIGN_PARTS = 256;
 
 const sanitizeLabel = (name) =>
   String(name || "Untitled")
@@ -116,6 +122,30 @@ const resolveUploadTarget = async (courseId, body, user) => {
 const masterObjectKey = (lectureId, ext) =>
   `lectures/${lectureId}/master${ext || ".mp4"}`;
 
+const loadStaffLecture = async (lectureId, user) => {
+  const lecture = await Lecture.findByPk(lectureId, {
+    include: [
+      {
+        model: Section,
+        as: "section",
+        include: [{ model: Course, as: "course" }],
+      },
+    ],
+  });
+  const course = lecture?.section?.course;
+  if (!lecture || !course) {
+    const error = new Error("Lecture not found");
+    error.status = 404;
+    throw error;
+  }
+  if (!assertCourseStaff(user, course)) {
+    const error = new Error("Not allowed");
+    error.status = 403;
+    throw error;
+  }
+  return { lecture, course };
+};
+
 export const initStudioDirectUpload = async (req, res) => {
   try {
     if (!isObjectStorageEnabled()) {
@@ -127,10 +157,16 @@ export const initStudioDirectUpload = async (req, res) => {
       return res.status(400).json({ message: "fileSize is required" });
     }
 
-    const partSize = Number(
-      process.env.STORAGE_UPLOAD_PART_BYTES || DEFAULT_PART_BYTES,
-    );
-    const partCount = Math.max(1, Math.ceil(fileSize / partSize));
+    let partSize;
+    let partCount;
+    try {
+      ({ partSize, partCount } = planMultipartUpload(
+        fileSize,
+        Number(process.env.STORAGE_UPLOAD_PART_BYTES || 0) || undefined,
+      ));
+    } catch (planError) {
+      return res.status(400).json({ message: planError.message });
+    }
 
     const target = await resolveUploadTarget(
       req.params.courseId,
@@ -156,18 +192,6 @@ export const initStudioDirectUpload = async (req, res) => {
 
     const uploadId = await createMultipartUpload(objectKey, contentType);
 
-    const parts = await Promise.all(
-      Array.from({ length: partCount }, async (_, index) => {
-        const partNumber = index + 1;
-        const url = await getPresignedUploadPartUrl(
-          objectKey,
-          uploadId,
-          partNumber,
-        );
-        return { partNumber, url };
-      }),
-    );
-
     await lecture.update({
       mediaStatus: "uploading",
       storageProvider: "s3",
@@ -183,7 +207,12 @@ export const initStudioDirectUpload = async (req, res) => {
       uploadId,
       partSize,
       partCount,
-      parts,
+      presignBatchSize: Number(
+        process.env.STORAGE_UPLOAD_PRESIGN_BATCH || DEFAULT_PRESIGN_BATCH,
+      ),
+      uploadConcurrency: Number(
+        process.env.STORAGE_UPLOAD_CONCURRENCY || DEFAULT_UPLOAD_CONCURRENCY,
+      ),
       message:
         "Upload parts directly to cloud storage — you can leave Teaching after upload starts.",
     });
@@ -196,30 +225,71 @@ export const initStudioDirectUpload = async (req, res) => {
   }
 };
 
+export const presignStudioUploadParts = async (req, res) => {
+  try {
+    const { lectureId, uploadId, objectKey, partNumbers } = req.body || {};
+    if (
+      !lectureId ||
+      !uploadId ||
+      !objectKey ||
+      !Array.isArray(partNumbers) ||
+      !partNumbers.length
+    ) {
+      return res.status(400).json({ message: "Invalid presign payload" });
+    }
+    if (partNumbers.length > MAX_PRESIGN_PARTS) {
+      return res.status(400).json({
+        message: `At most ${MAX_PRESIGN_PARTS} part URLs per request`,
+      });
+    }
+
+    const { lecture } = await loadStaffLecture(lectureId, req.user);
+    if (lecture.objectKey !== objectKey) {
+      return res.status(400).json({ message: "objectKey mismatch" });
+    }
+    if (!objectKey.startsWith(`lectures/${lectureId}/`)) {
+      return res.status(400).json({ message: "Invalid object key" });
+    }
+    if (lecture.mediaStatus !== "uploading") {
+      return res
+        .status(400)
+        .json({ message: "Lecture is not accepting part uploads" });
+    }
+
+    const parts = await Promise.all(
+      partNumbers.map(async (raw) => {
+        const partNumber = Number(raw);
+        if (!Number.isInteger(partNumber) || partNumber < 1) {
+          throw Object.assign(new Error("Invalid partNumber"), { status: 400 });
+        }
+        const url = await getPresignedUploadPartUrl(
+          objectKey,
+          uploadId,
+          partNumber,
+        );
+        return { partNumber, url };
+      }),
+    );
+
+    res.json({ parts });
+  } catch (error) {
+    const status = error.status || 500;
+    if (status >= 500) console.error("[studio-direct-upload] presign:", error);
+    res
+      .status(status)
+      .json({ message: error.message || "Could not presign upload parts" });
+  }
+};
+
 export const completeStudioDirectUpload = async (req, res) => {
   try {
-    const { lectureId, uploadId, objectKey, parts } = req.body || {};
-    if (!lectureId || !uploadId || !objectKey || !Array.isArray(parts)) {
+    const { lectureId, uploadId, objectKey, parts, expectedPartCount } =
+      req.body || {};
+    if (!lectureId || !uploadId || !objectKey) {
       return res.status(400).json({ message: "Invalid completion payload" });
     }
 
-    const lecture = await Lecture.findByPk(lectureId, {
-      include: [
-        {
-          model: Section,
-          as: "section",
-          include: [{ model: Course, as: "course" }],
-        },
-      ],
-    });
-
-    const course = lecture?.section?.course;
-    if (!lecture || !course) {
-      return res.status(404).json({ message: "Lecture not found" });
-    }
-    if (!assertCourseStaff(req.user, course)) {
-      return res.status(403).json({ message: "Not allowed" });
-    }
+    const { lecture, course } = await loadStaffLecture(lectureId, req.user);
     if (lecture.objectKey !== objectKey) {
       return res.status(400).json({ message: "objectKey mismatch" });
     }
@@ -227,8 +297,28 @@ export const completeStudioDirectUpload = async (req, res) => {
       return res.status(400).json({ message: "Invalid object key" });
     }
 
+    let assembledParts = Array.isArray(parts) ? parts : [];
+    if (!assembledParts.length) {
+      assembledParts = await listMultipartUploadParts(objectKey, uploadId);
+    }
+    if (!assembledParts.length) {
+      return res.status(400).json({
+        message: "No uploaded parts found — finish uploading before complete",
+      });
+    }
+    const expected = Number(expectedPartCount);
+    if (
+      Number.isFinite(expected) &&
+      expected > 0 &&
+      assembledParts.length !== expected
+    ) {
+      return res.status(400).json({
+        message: `Expected ${expected} parts but R2 has ${assembledParts.length}`,
+      });
+    }
+
     try {
-      await completeMultipartUpload(objectKey, uploadId, parts);
+      await completeMultipartUpload(objectKey, uploadId, assembledParts);
     } catch (error) {
       console.error("[studio-direct-upload] complete multipart:", error);
       try {
