@@ -34,8 +34,9 @@ Run **FFmpeg + R2 upload** on a **second Railway service** so student traffic an
 
 1. Railway project → **New service** → **GitHub repo** → same `vidya` repo, same branch as production.
 2. **Settings → Deploy:**
-   - **Health check:** **None** (worker has no HTTP server).
+   - **Config as code:** `railway.media-worker.toml` (health check **`/health`** on the worker’s lightweight HTTP listener).
    - Uses same **Dockerfile** as API (default).
+   - **Do not attach** a volume (encoding scratch uses container disk under `media-work`).
 
 3. **Variables** (copy from **vidya**):
 
@@ -48,20 +49,20 @@ Run **FFmpeg + R2 upload** on a **second Railway service** so student traffic an
 | `STORAGE_*` / `R2_*` | all | same |
 | `MEDIA_WORKER_INTERVAL_MS` | optional | `15000` (faster than API default) |
 | `MEDIA_WORKER_BATCH_SIZE` | — | `1` (raise only if CPU allows) |
+| `MEDIA_WORKER_STALE_PROCESSING_MS` | optional | `7200000` (requeue stuck `processing` after 2h) |
 
-4. **Do not attach** a volume to the worker (not needed when media is on R2).
-
-5. **Vidya web service:** set `MEDIA_WORKER_INLINE=false` and redeploy.
+4. **Web API:** set `MEDIA_WORKER_INLINE=false` and redeploy **before** relying on the worker (encoding moves off the API pod).
 
 ## Step 3 — Verify
 
 | Check | Where |
 | --- | --- |
 | API log | `inline worker disabled` |
-| Worker log | `Starting dedicated media worker`, `db=postgres`, periodic `[media-worker] processed` |
+| Worker log | `VIDYA_PROCESS=media-worker`, `dedicated worker started (db=postgres)`, `health on port`, periodic `[media-worker] processed` |
 | Teaching | Queue a small test upload → worker log shows encoding → lecture **Ready** |
+| Admin | `GET /api/admin/storage/health` → `mediaWorker.mode` is `dedicated-or-disabled` when inline is off |
 
-Admin: `GET /api/admin/storage/health` (unchanged).
+**Worker exits on SQLite** — Postgres on **both** services is mandatory for a second service.
 
 ## Rollback
 

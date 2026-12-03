@@ -15,6 +15,10 @@ import {
   updateSectionDuration,
 } from "../controllers/courseController.js";
 import { maybeDeleteLocalMaster } from "./localMasterCleanup.js";
+import {
+  claimLectureForProcessing,
+  requeueStaleProcessingJobs,
+} from "./mediaJobQueue.js";
 
 const DEFAULT_LIMIT = 1;
 
@@ -50,6 +54,11 @@ export const processPendingMediaJobs = async (limit = DEFAULT_LIMIT) => {
     return { processed: 0, reason: "storage_disabled" };
   }
 
+  const stale = await requeueStaleProcessingJobs();
+  if (stale.requeued > 0) {
+    console.log(`[media-worker] requeued ${stale.requeued} stale processing job(s)`);
+  }
+
   const pending = await Lecture.findAll({
     where: { mediaStatus: "pending" },
     limit,
@@ -76,7 +85,11 @@ export const processPendingMediaJobs = async (limit = DEFAULT_LIMIT) => {
       continue;
     }
 
-    await lecture.update({ mediaStatus: "processing", processingError: null });
+    const claimed = await claimLectureForProcessing(lecture.id);
+    if (!claimed) {
+      continue;
+    }
+    await lecture.reload();
 
     try {
       const key = remoteKey;

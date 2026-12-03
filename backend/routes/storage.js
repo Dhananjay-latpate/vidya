@@ -4,6 +4,7 @@ import { isObjectStorageEnabled } from "../config/features.js";
 import { storageConfig } from "../config/storage.js";
 import { putObject, headObject } from "../utils/objectStorage.js";
 import { databaseDialect } from "../config/database.js";
+import { isInlineMediaWorkerEnabled } from "../services/mediaWorkerLoop.js";
 
 const router = Router();
 
@@ -26,9 +27,14 @@ router.get("/health", isAdmin, async (_req, res) => {
   const config = storageConfig();
   const cdn = await probeCdnBase(config.publicBaseUrl);
 
+  const inlineWorker = isInlineMediaWorkerEnabled();
   const body = {
     database: { dialect: databaseDialect(), ok: true },
     cdn,
+    mediaWorker: {
+      mode: inlineWorker ? "inline" : "dedicated-or-disabled",
+      inlineEnabled: inlineWorker,
+    },
   };
 
   if (!isObjectStorageEnabled()) {
