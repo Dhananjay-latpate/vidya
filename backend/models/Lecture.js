@@ -16,6 +16,22 @@ const Lecture = sequelize.define("Lecture", {
   content: DataTypes.JSON,
   subtitles: DataTypes.JSON,
   duration: DataTypes.FLOAT,
+  publishStatus: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    defaultValue: "published",
+  },
+  mediaStatus: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    defaultValue: "ready",
+  },
+  storageProvider: DataTypes.STRING,
+  objectKey: DataTypes.STRING,
+  hlsManifestKey: DataTypes.STRING,
+  qualityMetadata: DataTypes.JSON,
+  scheduledAt: DataTypes.DATE,
+  processingError: DataTypes.TEXT,
 });
 
 export default Lecture;

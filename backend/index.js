@@ -18,7 +18,11 @@ import dashboardRoutes from "./routes/dashboard.js";
 import userRoutes from "./routes/user.js";
 import searchRoutes from "./routes/search.js";
 import studioRoutes from "./routes/studio.js";
+import enrollmentRoutes from "./routes/enrollment.js";
+import announcementRoutes from "./routes/announcements.js";
+import storageRoutes from "./routes/storage.js";
 import { populateUser } from "./middleware/owner.js";
+import { ensurePlatformSchema } from "./utils/platformSchema.js";
 import { promises as fsp } from "fs";
 import path from "path";
 import { ASSETS_PATH, MEDIA_LIBRARY_PATH, WEB_PATH, PORT } from "./config/path.js";
@@ -124,6 +128,7 @@ const syncdb = async () => {
   await fsp.mkdir(MEDIA_LIBRARY_PATH, { recursive: true });
   await ensureUserPreferences();
   await ensureServerScanColumns();
+  await ensurePlatformSchema(sequelize);
   const [server] = await Server.findOrCreate({
     where: { name: "VIDYA" },
     defaults: { name: "VIDYA" },
@@ -241,6 +246,9 @@ app.use("/api/instructor", instructorRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/search", searchRoutes);
 app.use("/api/studio", studioRoutes);
+app.use("/api/enrollments", enrollmentRoutes);
+app.use("/api/announcements", announcementRoutes);
+app.use("/api/admin/storage", storageRoutes);
 
 app.get("/isFirstStartUp", async (req, res) => {
   const server = await Server.findAll();

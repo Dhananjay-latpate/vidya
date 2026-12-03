@@ -14,6 +14,20 @@ const Course = sequelize.define("Course", {
   description: DataTypes.TEXT,
   photo: DataTypes.STRING,
   duration: DataTypes.FLOAT,
+  visibility: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    defaultValue: "open",
+  },
+  ownerUserId: {
+    type: DataTypes.UUID,
+    allowNull: true,
+  },
+  completionThreshold: {
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    defaultValue: 0.95,
+  },
 });
 
 export default Course;

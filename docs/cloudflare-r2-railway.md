@@ -1,0 +1,93 @@
+# Cloudflare R2 + Railway (VIDYA)
+
+This project uses **S3-compatible** access to **Cloudflare R2**. Railway runs the API; R2 holds masters and HLS objects; optional Cloudflare CDN sits in front for scale.
+
+## Bucket provisioned
+
+| Item | Value |
+| --- | --- |
+| Cloudflare account | `Dlatpate3@gmail.com's Account` |
+| Account ID | `5f1f9ca13066f80636e2a411596e9552` |
+| Bucket | `vidya-lectures` (APAC) |
+| S3 API endpoint | `https://5f1f9ca13066f80636e2a411596e9552.r2.cloudflarestorage.com` |
+| Public `r2.dev` (optional) | `https://pub-6cb3c6615db745488af6bf52c35f9dd0.r2.dev` |
+
+**Private lectures:** keep playback on **signed URLs** from `/api/course/playback/grant`. Do not rely on a public bucket for paid content. Attach a **custom domain** with Cloudflare access rules when you move to production CDN.
+
+---
+
+## 1. Create R2 API token (Cloudflare dashboard)
+
+1. Open [Cloudflare R2](https://dash.cloudflare.com/) → **Manage R2 API tokens**.
+2. Create token with **Object Read & Write** for bucket `vidya-lectures` (or Admin Read & Write for that bucket).
+3. Copy **Access Key ID** and **Secret Access Key** once (shown only at creation).
+
+---
+
+## 2. Railway variables (`vidya` service)
+
+Non-secret values are set automatically when this doc is applied via ops:
+
+| Variable | Value |
+| --- | --- |
+| `STORAGE_PROVIDER` | `s3` |
+| `STORAGE_ENDPOINT` | `https://5f1f9ca13066f80636e2a411596e9552.r2.cloudflarestorage.com` |
+| `STORAGE_BUCKET` | `vidya-lectures` |
+| `STORAGE_REGION` | `auto` |
+| `R2_ENDPOINT` | same as `STORAGE_ENDPOINT` |
+| `R2_BUCKET` | `vidya-lectures` |
+| `R2_REGION` | `auto` |
+| `R2_ACCOUNT_ID` | `5f1f9ca13066f80636e2a411596e9552` |
+
+**You must set secrets in Railway (Variables tab):**
+
+| Variable | Source |
+| --- | --- |
+| `STORAGE_ACCESS_KEY_ID` | R2 token Access Key ID |
+| `STORAGE_SECRET_ACCESS_KEY` | R2 token Secret |
+| or legacy `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | same values (app accepts either) |
+
+If these still point at the old **Railway** `vidya-lectures` bucket (`storageapi.dev`), replace them with the **Cloudflare** token above.
+
+Optional:
+
+| Variable | Purpose |
+| --- | --- |
+| `STORAGE_CDN_BASE_URL` | Custom domain for cached delivery (not `r2.dev` for private content) |
+| `MEDIA_WORKER_INTERVAL_MS` | Worker poll interval (default `15000`) |
+
+---
+
+## 3. Media worker
+
+Run on a **second Railway service** (same repo/image) or locally:
+
+```bash
+npm run worker:media -w backend
+```
+
+Use the **same** storage env vars and mount `/data` if workers read uploads from the volume before HLS upload.
+
+Flow: Studio upload → lecture `pending` → worker → master + HLS under `lectures/{id}/hls/` → `hlsManifestKey` set → player uses `playback/grant`.
+
+---
+
+## 4. Verify connectivity
+
+After deploy with keys set:
+
+```bash
+curl -b cookies.txt https://<your-app>/api/admin/storage/health
+```
+
+(Admin session required.) Expect `{ "ok": true, "bucket": "vidya-lectures" }`.
+
+---
+
+## 5. Custom domain (recommended before 5k load)
+
+1. R2 → `vidya-lectures` → **Custom Domains** → e.g. `video.yourdomain.com`.
+2. Cloudflare **Cache Rules**: long TTL on `*.ts`; shorter or signed flow on `*.m3u8`.
+3. Set `STORAGE_CDN_BASE_URL=https://video.yourdomain.com` on Railway.
+
+See [production-scaling-cost.md](./production-scaling-cost.md) and [load-testing-5k.md](./load-testing-5k.md).

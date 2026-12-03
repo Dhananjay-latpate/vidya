@@ -8,6 +8,7 @@ import {
   prepareLectureUpload,
   finalizeLectureUpload,
 } from "../controllers/studioController.js";
+import { patchStudioLecture } from "../controllers/studioLectureController.js";
 
 const router = Router();
 
@@ -31,5 +32,7 @@ router.post(
   },
   finalizeLectureUpload,
 );
+
+router.patch("/lectures/:lectureId", patchStudioLecture);
 
 export default router;

@@ -6,14 +6,29 @@ import {
   Instructor,
   Lecture,
   TrackingSystem,
+  Announcement,
 } from "../models/index.js";
+import { listVisibleCourseIds } from "../services/entitlement.js";
 const router = Router();
-const getUserData = async (userId, featuredCourseId) => {
+const getUserData = async (user, featuredCourseId) => {
+  const userId = user.id;
   try {
-    const [lastWatched, watchTime, featuredCourse, latestCourse] =
+    const visibleCourseIds = await listVisibleCourseIds(user);
+    if (!visibleCourseIds.length) {
+      return {
+        continueWatching: [],
+        categoryWatchTime: {},
+        featuredCourse: null,
+        latestCourse: [],
+        announcements: [],
+      };
+    }
+    const courseWhere = { id: visibleCourseIds };
+
+    const [lastWatched, watchTime, featuredCourse, latestCourse, announcements] =
       await Promise.all([
         CourseProgress.findAll({
-          where: { UserId: userId, hasCompleted: false },
+          where: { UserId: userId, hasCompleted: false, CourseId: visibleCourseIds },
           include: [
             {
               model: Lecture,
@@ -24,22 +39,26 @@ const getUserData = async (userId, featuredCourseId) => {
               model: Course,
               as: "course",
               attributes: ["cleanedName", "id", "photo"],
+              where: courseWhere,
             },
           ],
           order: [["updatedAt", "DESC"]],
         }),
         TrackingSystem.getCategoryWatchTime(userId),
-        Course.findByPk(featuredCourseId, {
-          attributes: ["id", "cleanedName", "photo"],
-          include: [
-            {
-              model: Instructor,
-              as: "instructors",
-              attributes: ["id", "name"],
-            },
-          ],
-        }),
+        featuredCourseId && visibleCourseIds.includes(featuredCourseId)
+          ? Course.findByPk(featuredCourseId, {
+              attributes: ["id", "cleanedName", "photo"],
+              include: [
+                {
+                  model: Instructor,
+                  as: "instructors",
+                  attributes: ["id", "name"],
+                },
+              ],
+            })
+          : Promise.resolve(null),
         Course.findAll({
+          where: courseWhere,
           order: [["createdAt", "DESC"]],
           limit: 10,
           attributes: ["id", "cleanedName", "photo", "createdAt"],
@@ -50,6 +69,21 @@ const getUserData = async (userId, featuredCourseId) => {
             },
           ],
         }),
+        Announcement.findAll({
+          where: { CourseId: visibleCourseIds },
+          include: [
+            {
+              model: Course,
+              as: "course",
+              attributes: ["id", "cleanedName"],
+            },
+          ],
+          order: [
+            ["pinnedUntil", "DESC"],
+            ["createdAt", "DESC"],
+          ],
+          limit: 8,
+        }),
       ]);
 
     return {
@@ -57,6 +91,7 @@ const getUserData = async (userId, featuredCourseId) => {
       categoryWatchTime: watchTime || {},
       featuredCourse: featuredCourse || null,
       latestCourse: latestCourse || [],
+      announcements: announcements || [],
     };
   } catch (error) {
     console.error("Error fetching home data:", error);
@@ -65,7 +100,7 @@ const getUserData = async (userId, featuredCourseId) => {
 };
 router.get("/", isAuthenticated, async (req, res) => {
   try {
-    const homeData = await getUserData(req.user.id, req.user.featuredCourse);
+    const homeData = await getUserData(req.user, req.user.featuredCourse);
     res.json(homeData);
   } catch (error) {
     console.error(error);
