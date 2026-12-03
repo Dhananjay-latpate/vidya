@@ -54,7 +54,7 @@ const saveJobs = (jobs) => {
 
 const UploadJobsContext = createContext(null);
 
-const uploadFileToR2 = async (file, init, onProgress) => {
+const uploadFileToR2 = async (file, init, onProgress, signal) => {
   const { partSize, parts, uploadId, objectKey, lectureId, courseId } = init;
   const completed = [];
   let uploaded = 0;
@@ -62,7 +62,7 @@ const uploadFileToR2 = async (file, init, onProgress) => {
     const start = (partNumber - 1) * partSize;
     const end = Math.min(start + partSize, file.size);
     const blob = file.slice(start, end);
-    const response = await fetch(url, { method: "PUT", body: blob });
+    const response = await fetch(url, { method: "PUT", body: blob, signal });
     if (!response.ok) {
       throw new Error(
         `Cloud part ${partNumber} failed (${response.status}). Check R2 CORS in docs.`,
@@ -113,6 +113,7 @@ const mediaStatusLabel = (status) => {
 export const UploadJobsProvider = ({ children }) => {
   const [jobs, setJobs] = useState(loadJobs);
   const pollRef = useRef(null);
+  const abortControllers = useRef(new Map());
 
   const persist = useCallback((updater) => {
     setJobs((prev) => {
@@ -148,6 +149,10 @@ export const UploadJobsProvider = ({ children }) => {
       };
       persist((prev) => [job, ...prev]);
 
+      const abortController = new AbortController();
+      abortControllers.current.set(jobId, abortController);
+      const { signal } = abortController;
+
       try {
         const initBody = {
           title: title || "Lecture",
@@ -168,6 +173,8 @@ export const UploadJobsProvider = ({ children }) => {
           updateJob(jobId, {
             message: "Uploading to Cloudflare R2…",
             lectureId: initData.lectureId,
+            uploadId: initData.uploadId,
+            objectKey: initData.objectKey,
           });
           data = await uploadFileToR2(
             file,
@@ -177,6 +184,7 @@ export const UploadJobsProvider = ({ children }) => {
                 uploadPercent: percent,
                 message: `Uploading to cloud… ${percent}%`,
               }),
+            signal,
           );
         } else {
           const form = new FormData();
@@ -214,15 +222,53 @@ export const UploadJobsProvider = ({ children }) => {
 
         return data;
       } catch (error) {
+        if (error?.name === "AbortError") {
+          updateJob(jobId, {
+            phase: "failed",
+            message: "Upload cancelled",
+          });
+          return null;
+        }
         updateJob(jobId, {
           phase: "failed",
           message:
             error.response?.data?.message || "Upload failed. Try again.",
         });
         throw error;
+      } finally {
+        abortControllers.current.delete(jobId);
       }
     },
     [persist, updateJob],
+  );
+
+  const cancelJob = useCallback(
+    async (jobId) => {
+      const controller = abortControllers.current.get(jobId);
+      if (controller) {
+        controller.abort();
+        abortControllers.current.delete(jobId);
+      }
+
+      const job = jobs.find((item) => item.id === jobId);
+      if (job?.lectureId) {
+        try {
+          await axios.post(
+            `/api/studio/lectures/${job.lectureId}/cancel-upload`,
+            {
+              uploadId: job.uploadId,
+              objectKey: job.objectKey,
+            },
+            { withCredentials: true },
+          );
+        } catch (error) {
+          console.error(error);
+        }
+      }
+
+      persist((prev) => prev.filter((item) => item.id !== jobId));
+    },
+    [jobs, persist],
   );
 
   const pollProcessing = useCallback(async () => {
@@ -287,8 +333,8 @@ export const UploadJobsProvider = ({ children }) => {
   }, [persist]);
 
   const value = useMemo(
-    () => ({ jobs, startUpload, clearFinished }),
-    [jobs, startUpload, clearFinished],
+    () => ({ jobs, startUpload, clearFinished, cancelJob }),
+    [jobs, startUpload, clearFinished, cancelJob],
   );
 
   return (

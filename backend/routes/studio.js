@@ -15,6 +15,7 @@ import {
 import {
   initStudioDirectUpload,
   completeStudioDirectUpload,
+  cancelStudioDirectUpload,
 } from "../services/studioDirectUpload.js";
 import {
   migrateStudioLecture,
@@ -54,6 +55,7 @@ router.post(
 );
 
 router.get("/lectures/:lectureId/status", getStudioLectureStatus);
+router.post("/lectures/:lectureId/cancel-upload", cancelStudioDirectUpload);
 router.patch("/lectures/:lectureId", patchStudioLecture);
 router.post("/lectures/:lectureId/migrate", migrateStudioLecture);
 router.post("/courses/:courseId/migrate", migrateStudioCourseLegacy);

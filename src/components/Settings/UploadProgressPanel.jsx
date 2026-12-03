@@ -9,7 +9,7 @@ const phaseLabel = (job) => {
 };
 
 const UploadProgressPanel = () => {
-  const { jobs, clearFinished } = useUploadJobs();
+  const { jobs, clearFinished, cancelJob } = useUploadJobs();
   const visible = jobs.length > 0;
   if (!visible) return null;
 
@@ -37,9 +37,22 @@ const UploadProgressPanel = () => {
       <ul className="upload-jobs-list">
         {jobs.map((job) => (
           <li key={job.id} className={`upload-job upload-job--${job.phase}`}>
-            <div className="upload-job-title">{job.title}</div>
-            <div className="upload-job-file">{job.fileName}</div>
-            <div className="upload-job-status">{phaseLabel(job)}</div>
+            <div className="upload-job-row">
+              <div className="upload-job-copy">
+                <div className="upload-job-title">{job.title}</div>
+                <div className="upload-job-file">{job.fileName}</div>
+                <div className="upload-job-status">{phaseLabel(job)}</div>
+              </div>
+              {job.phase !== "ready" ? (
+                <button
+                  type="button"
+                  className="upload-job-cancel"
+                  onClick={() => cancelJob(job.id)}
+                >
+                  Cancel
+                </button>
+              ) : null}
+            </div>
             {job.phase === "uploading" ? (
               <div className="upload-job-bar">
                 <UploadBar percent={job.uploadPercent} />
