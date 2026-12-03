@@ -1,7 +1,6 @@
 import path from "path";
 import os from "os";
 import fs, { promises as fsp } from "fs";
-import { exec } from "child_process";
 import { v4 as uuidv4 } from "uuid";
 import {
   Server,
@@ -12,7 +11,10 @@ import {
   Course,
   PathFile,
 } from "../models/index.js";
-import { ffprobePath } from "../utils/transcode.js";
+import {
+  MIN_MEDIA_PROBE_BYTES,
+  probeFormatDuration,
+} from "../utils/transcode.js";
 const isWindows = os.platform() === "win32";
 const pathCache = {
   entries: new Map(),
@@ -168,23 +170,29 @@ const getVideoDurations = async (filePaths) => {
 
   for (let i = 0; i < filesToProcess.length; i += concurrencyLimit) {
     const chunk = filesToProcess.slice(i, i + concurrencyLimit);
-    const promises = chunk.map((filePath) => {
-      return new Promise((resolve) => {
-        exec(
-          `"${ffprobePath}" -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${filePath}"`,
-          (error, stdout) => {
-            if (error) {
-              console.error(`Error getting duration for ${filePath}:`, error);
-              results[filePath] = 0;
-            } else {
-              const duration = parseFloat(stdout.trim()) || 0;
-              results[filePath] = duration;
-              durationCache.set(filePath, duration);
-            }
-            resolve();
-          },
+    const promises = chunk.map(async (filePath) => {
+      let size = 0;
+      try {
+        size = fs.statSync(filePath).size;
+      } catch {
+        results[filePath] = 0;
+        return;
+      }
+
+      if (size < MIN_MEDIA_PROBE_BYTES) {
+        results[filePath] = 0;
+        return;
+      }
+
+      const duration = await probeFormatDuration(filePath);
+      results[filePath] = duration;
+      if (duration > 0) {
+        durationCache.set(filePath, duration);
+      } else if (size >= MIN_MEDIA_PROBE_BYTES) {
+        console.warn(
+          `[duration] could not probe ${filePath} (${size} bytes); will retry on next scan`,
         );
-      });
+      }
     });
 
     await Promise.all(promises);
@@ -872,4 +880,6 @@ export {
   normalizePath,
   scanForDirectory,
   syncCourseDirectory,
+  updateSectionDuration,
+  updateCourseDuration,
 };

@@ -1,7 +1,7 @@
 import fs, { promises as fsp } from "fs";
 import path from "path";
 import { DATA_PATH } from "../config/path.js";
-import { Lecture } from "../models/index.js";
+import { Lecture, Section } from "../models/index.js";
 import { isObjectStorageEnabled } from "../config/features.js";
 import {
   putObject,
@@ -9,6 +9,11 @@ import {
   downloadObjectToFile,
 } from "../utils/objectStorage.js";
 import { packageLectureHls } from "../utils/hlsPackager.js";
+import { probeFormatDuration } from "../utils/transcode.js";
+import {
+  updateCourseDuration,
+  updateSectionDuration,
+} from "../controllers/courseController.js";
 import { maybeDeleteLocalMaster } from "./localMasterCleanup.js";
 
 const DEFAULT_LIMIT = 1;
@@ -98,13 +103,26 @@ export const processPendingMediaJobs = async (limit = DEFAULT_LIMIT) => {
         path.join(DATA_PATH, "media-work"),
       );
 
-      await lecture.update({
+      const duration = await probeFormatDuration(encodePath);
+      const readyPatch = {
         objectKey: key,
         hlsManifestKey: packed.hlsManifestKey,
         qualityMetadata: packed.qualityMetadata,
         mediaStatus: "ready",
         processingError: null,
-      });
+      };
+      if (duration > 0) {
+        readyPatch.duration = duration;
+      }
+      await lecture.update(readyPatch);
+
+      if (duration > 0 && lecture.SectionId) {
+        await updateSectionDuration(lecture.SectionId);
+        const section = await Section.findByPk(lecture.SectionId);
+        if (section?.CourseId) {
+          await updateCourseDuration(section.CourseId);
+        }
+      }
       await maybeDeleteLocalMaster(lecture);
       processed += 1;
     } catch (error) {

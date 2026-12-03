@@ -60,6 +60,9 @@ const seekBoundaryEpsilon = 0.25;
 
 const metadataCache = new Map();
 
+/** Skip ffprobe on R2 placeholder files and tiny partial writes. */
+export const MIN_MEDIA_PROBE_BYTES = 4096;
+
 const getFileStamp = (filePath) => {
   const stats = fs.statSync(filePath);
   return `${stats.size}:${stats.mtime.getTime()}`;
@@ -164,6 +167,66 @@ export const probeMedia = async (filePath, { force = false } = {}) => {
     metadataCache.set(filePath, { stamp, metadata });
   }
   return metadata;
+};
+
+/**
+ * Best-effort duration in seconds; returns 0 when the file is not probe-ready.
+ */
+export const probeFormatDuration = async (filePath) => {
+  if (!filePath || !fs.existsSync(filePath)) {
+    return 0;
+  }
+
+  let size = 0;
+  try {
+    size = fs.statSync(filePath).size;
+  } catch {
+    return 0;
+  }
+  if (size < MIN_MEDIA_PROBE_BYTES) {
+    return 0;
+  }
+
+  try {
+    const metadata = await probeMedia(filePath, { force: true });
+    if (metadata?.duration > 0) {
+      return metadata.duration;
+    }
+  } catch {
+    /* fall through */
+  }
+
+  try {
+    const stdout = await runFile(
+      ffprobePath,
+      [
+        "-v",
+        "error",
+        "-show_entries",
+        "format=duration:stream=duration",
+        "-of",
+        "json",
+        filePath,
+      ],
+      { timeout: 120000 },
+    );
+    const data = JSON.parse(stdout);
+    const formatDuration = parseFloat(data.format?.duration);
+    if (Number.isFinite(formatDuration) && formatDuration > 0) {
+      return formatDuration;
+    }
+    const videoStream = (data.streams || []).find(
+      (stream) => stream.codec_type === "video",
+    );
+    const streamDuration = parseFloat(videoStream?.duration);
+    if (Number.isFinite(streamDuration) && streamDuration > 0) {
+      return streamDuration;
+    }
+  } catch {
+    /* not probe-ready yet */
+  }
+
+  return 0;
 };
 
 const scaleBitrateForFps = (bitrate, fps) => {
