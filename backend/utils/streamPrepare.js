@@ -55,12 +55,22 @@ export const optimizeVideoForStreaming = async (inputPath) => {
 
   try {
     const copyOnly = isH264Aac(metadata);
+    // iPhone uploads often add a second spatial-audio track (apac) that breaks
+    // wholesale "-c copy" remux; map only the primary video + first audio.
     const args = copyOnly
       ? [
           "-y",
           "-i",
           inputPath,
-          "-c",
+          "-map",
+          "0:v:0",
+          "-map",
+          "0:a:0?",
+          "-dn",
+          "-sn",
+          "-c:v",
+          "copy",
+          "-c:a",
           "copy",
           "-movflags",
           "+faststart",
