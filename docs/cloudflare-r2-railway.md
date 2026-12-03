@@ -61,13 +61,15 @@ Optional:
 
 ## 3. Media worker
 
-Run on a **second Railway service** (same repo/image) or locally:
+**Production:** use a **second Railway service** with `VIDYA_PROCESS=media-worker` and `MEDIA_WORKER_INLINE=false` on the API — see [railway-dedicated-media-worker.md](./railway-dedicated-media-worker.md).
+
+**Local / one-off:**
 
 ```bash
 npm run worker:media -w backend
 ```
 
-Use the **same** storage env vars and mount `/data` if workers read uploads from the volume before HLS upload.
+Use the **same** storage env vars; with R2-backed lectures the worker does not need the lecture volume.
 
 Flow: Studio upload → lecture `pending` → worker → master + HLS under `lectures/{id}/hls/` → `hlsManifestKey` set → player uses `playback/grant`.
 

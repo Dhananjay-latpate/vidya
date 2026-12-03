@@ -9,5 +9,6 @@
 | [load-testing-5k.md](./load-testing-5k.md) | Scenarios, metrics, pass/fail criteria, and ramp to **5,000 concurrent** playback |
 | [../tests/load/README.md](../tests/load/README.md) | k6 control-plane load test setup |
 | [cloudflare-r2-railway.md](./cloudflare-r2-railway.md) | Cloudflare R2 bucket, Railway env, worker, health check |
+| [railway-dedicated-media-worker.md](./railway-dedicated-media-worker.md) | Second Railway service for encoding (`VIDYA_PROCESS=media-worker`) |
 
 Load test reports belong in [`load-test-reports/`](./load-test-reports/) after each staging run.
