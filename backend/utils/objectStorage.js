@@ -16,14 +16,18 @@ const getClient = () => {
   }
   if (!client) {
     const config = storageConfig();
+    const forcePathStyle =
+      config.endpoint.includes("storageapi.dev") ||
+      String(process.env.STORAGE_FORCE_PATH_STYLE || "").toLowerCase() ===
+        "true";
     client = new S3Client({
-      region: config.region,
+      region: config.region || "auto",
       endpoint: config.endpoint,
       credentials: {
         accessKeyId: config.accessKeyId,
         secretAccessKey: config.secretAccessKey,
       },
-      forcePathStyle: config.endpoint.includes("storageapi.dev"),
+      forcePathStyle,
     });
   }
   return client;

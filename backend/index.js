@@ -20,6 +20,7 @@ import searchRoutes from "./routes/search.js";
 import studioRoutes from "./routes/studio.js";
 import enrollmentRoutes from "./routes/enrollment.js";
 import announcementRoutes from "./routes/announcements.js";
+import storageRoutes from "./routes/storage.js";
 import { populateUser } from "./middleware/owner.js";
 import { ensurePlatformSchema } from "./utils/platformSchema.js";
 import { promises as fsp } from "fs";
@@ -247,6 +248,7 @@ app.use("/api/search", searchRoutes);
 app.use("/api/studio", studioRoutes);
 app.use("/api/enrollments", enrollmentRoutes);
 app.use("/api/announcements", announcementRoutes);
+app.use("/api/admin/storage", storageRoutes);
 
 app.get("/isFirstStartUp", async (req, res) => {
   const server = await Server.findAll();
