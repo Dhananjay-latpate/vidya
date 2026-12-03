@@ -67,6 +67,8 @@ export const buildRunpodEncoderEnv = () => {
     MEDIA_WORKER_BURST: "true",
     MEDIA_ENCODE_FROM_R2_URL: "true",
     VIDYA_DATA_PATH: "/tmp/vidya",
+    FFMPEG_PATH: process.env.RUNPOD_FFMPEG_PATH || "/usr/bin/ffmpeg",
+    FFPROBE_PATH: process.env.RUNPOD_FFPROBE_PATH || "/usr/bin/ffprobe",
   };
   for (const name of allow) {
     if (process.env[name]) env[name] = process.env[name];

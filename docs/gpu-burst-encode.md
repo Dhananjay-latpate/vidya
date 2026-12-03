@@ -40,10 +40,25 @@ Optional webhook instead of RunPod:
 
 ## RunPod template / container
 
-1. Build and push a **GPU-capable** image:
-   - Either extend the repo `Dockerfile` on a CUDA base with `apt install ffmpeg` (NVENC),
-   - Or use a RunPod base image and set `FFMPEG_PATH=/usr/bin/ffmpeg` (bundled npm FFmpeg is CPU-only).
-2. Create a RunPod **template** or use `imageName` directly.
+### Build the GPU worker image (recommended)
+
+From repo root:
+
+```bash
+chmod +x scripts/build-gpu-worker-image.sh
+docker build -f Dockerfile.gpu -t vidya-gpu-worker:latest .
+
+# Push to GHCR (example)
+# docker tag vidya-gpu-worker:latest ghcr.io/YOUR_ORG/vidya-gpu-worker:latest
+# docker push ghcr.io/YOUR_ORG/vidya-gpu-worker:latest
+```
+
+Or: `GPU_WORKER_PUSH=ghcr.io/YOUR_ORG/vidya-gpu-worker:latest ./scripts/build-gpu-worker-image.sh vidya-gpu-worker:latest`
+
+`Dockerfile.gpu` uses **CUDA runtime + apt `ffmpeg`** (`FFMPEG_PATH=/usr/bin/ffmpeg`) for NVENC on the pod.
+
+1. Set Railway `RUNPOD_ENCODER_IMAGE` to your pushed tag.
+2. Create a RunPod **template** (optional) pointing at the same image.
 3. Set container env (template defaults):
    - `VIDYA_PROCESS=media-worker`
    - `MEDIA_WORKER_BURST=true`

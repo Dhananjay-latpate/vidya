@@ -1,0 +1,39 @@
+# Ephemeral GPU media worker for RunPod (NVENC via system ffmpeg).
+# Build: docker build -f Dockerfile.gpu -t vidya-gpu-worker .
+# Not used for Railway API — worker only (no frontend bundle).
+
+FROM node:20-bookworm-slim AS backend-deps
+WORKDIR /deps
+COPY backend/package.json ./
+RUN npm install --production
+
+FROM nvidia/cuda:12.2.0-runtime-ubuntu22.04
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    ffmpeg \
+  && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+  && apt-get install -y --no-install-recommends nodejs \
+  && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY backend/ ./backend/
+COPY --from=backend-deps /deps/node_modules ./backend/node_modules
+COPY entrypoint.sh /entrypoint.sh
+RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh
+
+ENV FFMPEG_PATH=/usr/bin/ffmpeg
+ENV FFPROBE_PATH=/usr/bin/ffprobe
+ENV VIDYA_DATA_PATH=/tmp/vidya
+ENV VIDYA_PROCESS=media-worker
+ENV MEDIA_WORKER_BURST=true
+ENV MEDIA_ENCODE_FROM_R2_URL=true
+ENV PORT=31415
+
+# NVENC is available on the GPU host at runtime, not in CPU-only build environments.
+RUN ffmpeg -hide_banner -encoders 2>/dev/null | grep -q h264_nvenc || true
+
+ENTRYPOINT ["/entrypoint.sh"]

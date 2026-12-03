@@ -2,6 +2,7 @@
 set -e
 
 mkdir -p /data/assets /data/media
+mkdir -p "${VIDYA_DATA_PATH:-/data}/media-work"
 
 for f in /app/defaults/*; do
   [ -f "$f" ] || continue
