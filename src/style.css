@@ -1779,6 +1779,122 @@ select option {
   cursor: pointer;
   width: fit-content;
 }
+
+.upload-jobs-panel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1200;
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  background: rgba(255, 255, 255, 0.96);
+  border-top: 1px solid rgba(69, 49, 45, 0.2);
+  box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.08);
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.upload-jobs-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  font-weight: 600;
+  color: #45312d;
+  margin-bottom: 0.5rem;
+}
+
+.upload-jobs-hint {
+  font-weight: 400;
+  font-size: 0.8rem;
+  opacity: 0.75;
+  flex: 1 1 12rem;
+}
+
+.upload-jobs-clear {
+  border: none;
+  background: transparent;
+  color: #00a6a6;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.upload-jobs-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.upload-job {
+  border-radius: 0.4rem;
+  padding: 0.5rem 0.65rem;
+  background: rgba(0, 166, 166, 0.06);
+  border: 1px solid rgba(0, 166, 166, 0.15);
+}
+
+.upload-job--failed {
+  background: rgba(180, 40, 40, 0.06);
+  border-color: rgba(180, 40, 40, 0.2);
+}
+
+.upload-job-title {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.upload-job-file,
+.upload-job-status {
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+
+.upload-job-bar {
+  margin-top: 0.35rem;
+  height: 0.35rem;
+  background: rgba(69, 49, 45, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.upload-job-bar-fill {
+  height: 100%;
+  background: #00a6a6;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.upload-job-bar--indeterminate {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.upload-job-pulse {
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #00a6a6,
+    transparent
+  );
+  animation: upload-indeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes upload-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
 .confirmation-dialog-small {
   width: 90%;
 }

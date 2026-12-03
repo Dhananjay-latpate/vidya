@@ -3,6 +3,8 @@ import FirstStartUp from "./pages/FirstStartUp";
 import Background from "./components/Background/Background";
 import AnimatedRoutes from "./AnimatedRoutes";
 import { AuthProvider } from "./context/AuthContext";
+import { UploadJobsProvider } from "./context/UploadJobsContext";
+import UploadProgressPanel from "./components/Settings/UploadProgressPanel";
 import "./style.css";
 import axios from "./api/axiosInstance.js";
 import { BrowserRouter as Router } from "react-router-dom";
@@ -35,8 +37,11 @@ const App = () => {
   return (
     <Router>
       <AuthProvider>
-        <Background />
-        {data ? <FirstStartUp /> : <AnimatedRoutes />}
+        <UploadJobsProvider>
+          <Background />
+          {data ? <FirstStartUp /> : <AnimatedRoutes />}
+          <UploadProgressPanel />
+        </UploadJobsProvider>
       </AuthProvider>
     </Router>
   );

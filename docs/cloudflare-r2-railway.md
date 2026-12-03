@@ -54,7 +54,8 @@ Optional:
 | Variable | Purpose |
 | --- | --- |
 | `STORAGE_CDN_BASE_URL` | Custom domain for cached delivery (not `r2.dev` for private content) |
-| `MEDIA_WORKER_INTERVAL_MS` | Worker poll interval (default `15000`) |
+| `MEDIA_WORKER_INTERVAL_MS` | Worker poll interval (default `30000`) |
+| `MEDIA_WORKER_INLINE` | `true` on the main `vidya` service to process `pending` lectures in-process (no second service) |
 
 ---
 
@@ -69,6 +70,16 @@ npm run worker:media -w backend
 Use the **same** storage env vars and mount `/data` if workers read uploads from the volume before HLS upload.
 
 Flow: Studio upload → lecture `pending` → worker → master + HLS under `lectures/{id}/hls/` → `hlsManifestKey` set → player uses `playback/grant`.
+
+### Teacher upload progress (mobile-friendly)
+
+After you pick a video in **Settings → Teaching**, a **Video uploads** panel stays fixed at the bottom of the app:
+
+1. **Upload %** while the file is sent to Railway.
+2. **Encoding / cloud processing** while `mediaStatus` is `pending` or `processing` (polled via `GET /api/studio/lectures/:id/status`).
+3. **Ready for students** when `mediaStatus` is `ready`.
+
+You can leave Teaching or browse elsewhere in VIDYA while the panel updates. Stay in the app until upload reaches 100% (iOS may pause background transfers).
 
 ---
 
