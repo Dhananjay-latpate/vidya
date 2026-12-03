@@ -1,8 +1,11 @@
 import { CourseFolder, User } from "../models/index.js";
+const ALLOWED_ROLES = new Set(["user", "teacher", "admin"]);
+
 const createUser = async (req, res) => {
-  const { username, password } = req.body;
+  const { username, password, role: requestedRole } = req.body;
+  const role = ALLOWED_ROLES.has(requestedRole) ? requestedRole : "user";
   try {
-    const user = await User.create({ username, password });
+    const user = await User.create({ username, password, role });
     res.status(200).send("user created successfully");
   } catch (error) {
     console.error(error);
@@ -11,7 +14,7 @@ const createUser = async (req, res) => {
 };
 const updateUser = async (req, res) => {
   const userId = req.body.id;
-  const { username, password } = req.body;
+  const { username, password, role: requestedRole } = req.body;
   const updateData = {};
 
   if (username !== undefined) {
@@ -20,6 +23,10 @@ const updateUser = async (req, res) => {
 
   if (password !== undefined) {
     updateData.password = password;
+  }
+
+  if (requestedRole !== undefined && ALLOWED_ROLES.has(requestedRole)) {
+    updateData.role = requestedRole;
   }
   try {
     const user = await User.findByPk(userId);

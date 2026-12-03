@@ -21,6 +21,9 @@ function getDataPath() {
 }
 
 export const DATA_PATH = getDataPath();
+export const MEDIA_LIBRARY_PATH = path.normalize(
+  process.env.MEDIA_LIBRARY_PATH || path.join(DATA_PATH, "media"),
+);
 export const DB_PATH = path.join(DATA_PATH, "database.sqlite");
 export const ASSETS_PATH = path.join(DATA_PATH, "assets");
 export const KEYS_PATH = path.join(DATA_PATH, "keys.json");

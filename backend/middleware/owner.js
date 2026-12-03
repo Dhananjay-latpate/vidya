@@ -47,6 +47,18 @@ const isAdmin = (req, res, next) => {
   }
 };
 
+const isStaff = (req, res, next) => {
+  try {
+    if (req.user?.role === "admin" || req.user?.role === "teacher") {
+      return next();
+    }
+    return res.status(403).json({ error: "Teacher or admin access required" });
+  } catch (error) {
+    console.error(error);
+    return res.status(403).json({ error: "Teacher or admin access required" });
+  }
+};
+
 const isAdminOrFirstStartUp = async (req, res, next) => {
   try {
     const result = await Server.findAll();
@@ -84,6 +96,7 @@ export {
   populateUser,
   isAuthenticated,
   isAdmin,
+  isStaff,
   isAdminOrFirstStartUp,
   isOwnerOrAdmin,
   verifyQueryToken,
