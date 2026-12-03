@@ -23,6 +23,7 @@ import announcementRoutes from "./routes/announcements.js";
 import storageRoutes from "./routes/storage.js";
 import { populateUser } from "./middleware/owner.js";
 import { ensurePlatformSchema } from "./utils/platformSchema.js";
+import { startInlineMediaWorker } from "./services/mediaWorkerLoop.js";
 import { promises as fsp } from "fs";
 import path from "path";
 import { ASSETS_PATH, MEDIA_LIBRARY_PATH, WEB_PATH, PORT } from "./config/path.js";
@@ -263,8 +264,11 @@ try {
   console.error("[hls] failed to initialise session storage:", error);
 }
 
+const inlineMediaWorker = startInlineMediaWorker();
+
 const shutdown = async (signal) => {
   console.log(`Received ${signal}, shutting down...`);
+  if (inlineMediaWorker) clearInterval(inlineMediaWorker);
   try {
     await shutdownHlsSessions();
   } catch (error) {

@@ -58,15 +58,17 @@ Optional:
 
 ---
 
-## 3. Media worker
+## 3. Media worker (no PC / no terminal)
 
-Run on a **second Railway service** (same repo/image) or locally:
+**Recommended on Railway:** set on the **vidya** service:
 
-```bash
-npm run worker:media -w backend
+```env
+MEDIA_WORKER_INLINE=true
 ```
 
-Use the **same** storage env vars and mount `/data` if workers read uploads from the volume before HLS upload.
+The API process will poll every 30s (override with `MEDIA_WORKER_INTERVAL_MS`) and upload + HLS-encode lectures marked `pending` — no second service and no CLI.
+
+**Optional (with a PC):** `npm run worker:media -w backend` on a separate Railway service.
 
 Flow: Studio upload → lecture `pending` → worker → master + HLS under `lectures/{id}/hls/` → `hlsManifestKey` set → player uses `playback/grant`.
 
