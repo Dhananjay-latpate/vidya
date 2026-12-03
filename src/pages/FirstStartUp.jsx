@@ -7,10 +7,36 @@ import {
   FileBlank,
   Folder,
   Hdd,
+  ToLogo,
+  WelcomeLogo,
   Plus,
   FolderMinusSolid,
 } from "../assets";
-import WelcomeScreen from "../components/FirstStartUp/WelcomeScreen.jsx";
+
+const Welcome = () => (
+  <motion.div
+    initial={{ opacity: 0, x: 20 }}
+    animate={{ opacity: 1, x: 0 }}
+    exit={{ opacity: 0, x: 20 }}
+    transition={{ duration: 0.3 }}
+    className="intro-container"
+  >
+    <div className="welcome">
+      <WelcomeLogo />
+    </div>
+    <div className="to">
+      <ToLogo />
+    </div>
+    <div className="vidya">VIDYA</div>
+    <div className="server-tagline">A Media Server for video lectures</div>
+    <div className="server-description">
+      The word &quot;Vidya&quot;, meaning &quot;knowledge&quot; or
+      &quot;learning,&quot; is used in multiple Indian languages. It&apos;s a
+      common term with Sanskrit origins that has been adopted by many Indian
+      languages
+    </div>
+  </motion.div>
+);
 
 const Username = ({
   usernameInput,
@@ -317,22 +343,12 @@ const FirstStartUp = () => {
           onClose={() => setShowToast(false)}
         />
       )}
-      <div
-        className={`startup-wrap${currentTab === 0 && !isChoosingFolder ? " startup-wrap--welcome" : ""}`}
-      >
-        <div
-          className={`first-startup-container${currentTab === 0 && !isChoosingFolder ? " first-startup-container--welcome" : ""}`}
-        >
+      <div className="startup-wrap">
+        <div className="first-startup-container">
           <AnimatePresence mode="wait">
             {!isChoosingFolder ? (
               <>
-                {currentTab === 0 && (
-                  <WelcomeScreen
-                    onNext={handleNext}
-                    stepIndex={0}
-                    stepCount={tabs.length}
-                  />
-                )}
+                {currentTab === 0 && <Welcome />}
                 {currentTab === 1 && (
                   <Username
                     usernameInput={usernameInput}
@@ -360,7 +376,7 @@ const FirstStartUp = () => {
               </div>
             )}
 
-            {!isChoosingFolder && currentTab !== 0 && (
+            {!isChoosingFolder && (
               <motion.div
                 className={`${
                   currentTab === 2 ? "finish-button" : "next-button"
