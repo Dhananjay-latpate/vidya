@@ -146,7 +146,6 @@ const syncdb = async () => {
         : [0],
   });
 };
-syncdb();
 
 passport.use(
   new LocalStrategy(async (username, password, done) => {
@@ -258,6 +257,13 @@ app.get("/isFirstStartUp", async (req, res) => {
 app.get("*", (req, res) => {
   res.sendFile(path.join(WEB_PATH, "index.html"));
 });
+try {
+  await syncdb();
+} catch (error) {
+  console.error("[db] startup sync failed:", error);
+  process.exit(1);
+}
+
 try {
   await initHlsSessions();
 } catch (error) {
