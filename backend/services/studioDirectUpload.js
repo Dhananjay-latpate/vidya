@@ -1,0 +1,253 @@
+import path from "path";
+import fs, { promises as fsp } from "fs";
+import {
+  Course,
+  CourseFolder,
+  Lecture,
+  Section,
+} from "../models/index.js";
+import { MEDIA_LIBRARY_PATH } from "../config/path.js";
+import { normalizePath, syncCourseDirectory } from "../controllers/courseController.js";
+import { isObjectStorageEnabled } from "../config/features.js";
+import { isCourseOwner } from "./entitlement.js";
+import {
+  createMultipartUpload,
+  getPresignedUploadPartUrl,
+  completeMultipartUpload,
+  abortMultipartUpload,
+} from "../utils/objectStorage.js";
+import { markLecturePendingById } from "./mediaPipeline.js";
+
+const pad2 = (n) => String(n).padStart(2, "0");
+const DEFAULT_PART_BYTES = 8 * 1024 * 1024;
+
+const sanitizeLabel = (name) =>
+  String(name || "Untitled")
+    .replace(/[/\\<>:"|?*]/g, "")
+    .trim()
+    .slice(0, 120) || "Untitled";
+
+const nextLectureNumber = async (sectionPath) => {
+  const entries = await fsp.readdir(sectionPath, { withFileTypes: true });
+  let max = 0;
+  for (const entry of entries) {
+    if (entry.isDirectory()) continue;
+    const match = entry.name.match(/^(\d+)/);
+    if (match) max = Math.max(max, parseInt(match[1], 10));
+  }
+  return max + 1;
+};
+
+const ensureStudioCourseFolder = async () => {
+  const directory = normalizePath(MEDIA_LIBRARY_PATH);
+  await fsp.mkdir(directory, { recursive: true });
+  let folder = await CourseFolder.findOne({ where: { directory } });
+  if (!folder) {
+    const stats = await fsp.stat(directory);
+    folder = await CourseFolder.create({
+      directory,
+      lastModified: stats.mtime,
+      lastChecked: new Date(),
+    });
+  }
+  return folder;
+};
+
+const assertCourseStaff = (user, course) => {
+  if (user?.role === "admin") return true;
+  return isCourseOwner(user, course);
+};
+
+const resolveUploadTarget = async (courseId, body, user) => {
+  const course = await Course.findByPk(courseId);
+  if (!course?.directory || !fs.existsSync(course.directory)) {
+    const error = new Error("Course not found");
+    error.status = 404;
+    throw error;
+  }
+  if (!assertCourseStaff(user, course)) {
+    const error = new Error("Not allowed");
+    error.status = 403;
+    throw error;
+  }
+
+  const sectionId = body?.sectionId;
+  let section = sectionId
+    ? await Section.findOne({ where: { id: sectionId, CourseId: course.id } })
+    : await Section.findOne({
+        where: { CourseId: course.id },
+        order: [["order", "ASC"]],
+      });
+
+  if (!section) {
+    const error = new Error(
+      "Add at least one section before uploading lectures",
+    );
+    error.status = 400;
+    throw error;
+  }
+
+  const sectionPath = path.join(course.directory, section.originalName);
+  await fsp.mkdir(sectionPath, { recursive: true });
+
+  const lectureTitle = sanitizeLabel(body?.title || "Lecture");
+  const lectureNum = await nextLectureNumber(sectionPath);
+  const originalName = String(body?.originalFilename || "").toLowerCase();
+  const extMatch = originalName.match(/\.(mp4|mkv|avi|mov|webm)$/);
+  const safeExt = extMatch ? `.${extMatch[1]}` : ".mp4";
+  const filename = `${pad2(lectureNum)} ${lectureTitle}${safeExt}`;
+  const savedPath = path.join(sectionPath, filename);
+
+  return { course, section, savedPath, filename, safeExt, lectureTitle };
+};
+
+const masterObjectKey = (lectureId, ext) =>
+  `lectures/${lectureId}/master${ext || ".mp4"}`;
+
+export const initStudioDirectUpload = async (req, res) => {
+  try {
+    if (!isObjectStorageEnabled()) {
+      return res.json({ mode: "railway" });
+    }
+
+    const fileSize = Number(req.body?.fileSize || 0);
+    if (!Number.isFinite(fileSize) || fileSize <= 0) {
+      return res.status(400).json({ message: "fileSize is required" });
+    }
+
+    const partSize = Number(
+      process.env.STORAGE_UPLOAD_PART_BYTES || DEFAULT_PART_BYTES,
+    );
+    const partCount = Math.max(1, Math.ceil(fileSize / partSize));
+
+    const target = await resolveUploadTarget(
+      req.params.courseId,
+      req.body,
+      req.user,
+    );
+
+    await fsp.writeFile(target.savedPath, Buffer.alloc(0));
+
+    const folder = await ensureStudioCourseFolder();
+    await syncCourseDirectory(target.course.directory, folder.id);
+
+    const lecture = await Lecture.findOne({ where: { path: target.savedPath } });
+    if (!lecture) {
+      return res
+        .status(500)
+        .json({ message: "Could not register lecture in catalog" });
+    }
+
+    const objectKey = masterObjectKey(lecture.id, target.safeExt);
+    const contentType =
+      req.body?.contentType || "video/mp4";
+
+    const uploadId = await createMultipartUpload(objectKey, contentType);
+
+    const parts = await Promise.all(
+      Array.from({ length: partCount }, async (_, index) => {
+        const partNumber = index + 1;
+        const url = await getPresignedUploadPartUrl(
+          objectKey,
+          uploadId,
+          partNumber,
+        );
+        return { partNumber, url };
+      }),
+    );
+
+    await lecture.update({
+      mediaStatus: "uploading",
+      storageProvider: "s3",
+      objectKey,
+      processingError: null,
+      duration: 0,
+    });
+
+    res.status(201).json({
+      mode: "r2-multipart",
+      lectureId: lecture.id,
+      objectKey,
+      uploadId,
+      partSize,
+      partCount,
+      parts,
+      message:
+        "Upload parts directly to cloud storage — you can leave Teaching after upload starts.",
+    });
+  } catch (error) {
+    const status = error.status || 500;
+    if (status >= 500) console.error("[studio-direct-upload] init:", error);
+    res
+      .status(status)
+      .json({ message: error.message || "Could not start cloud upload" });
+  }
+};
+
+export const completeStudioDirectUpload = async (req, res) => {
+  try {
+    const { lectureId, uploadId, objectKey, parts } = req.body || {};
+    if (!lectureId || !uploadId || !objectKey || !Array.isArray(parts)) {
+      return res.status(400).json({ message: "Invalid completion payload" });
+    }
+
+    const lecture = await Lecture.findByPk(lectureId, {
+      include: [
+        {
+          model: Section,
+          as: "section",
+          include: [{ model: Course, as: "course" }],
+        },
+      ],
+    });
+
+    const course = lecture?.section?.course;
+    if (!lecture || !course) {
+      return res.status(404).json({ message: "Lecture not found" });
+    }
+    if (!assertCourseStaff(req.user, course)) {
+      return res.status(403).json({ message: "Not allowed" });
+    }
+    if (lecture.objectKey !== objectKey) {
+      return res.status(400).json({ message: "objectKey mismatch" });
+    }
+    if (!objectKey.startsWith(`lectures/${lectureId}/`)) {
+      return res.status(400).json({ message: "Invalid object key" });
+    }
+
+    try {
+      await completeMultipartUpload(objectKey, uploadId, parts);
+    } catch (error) {
+      console.error("[studio-direct-upload] complete multipart:", error);
+      try {
+        await abortMultipartUpload(objectKey, uploadId);
+      } catch {
+        /* ignore */
+      }
+      await lecture.update({
+        mediaStatus: "failed",
+        processingError: "Cloud upload could not be finalized",
+      });
+      return res.status(500).json({
+        message: "Upload finalize failed — try again",
+      });
+    }
+
+    await markLecturePendingById(lectureId, objectKey);
+
+    const folder = await ensureStudioCourseFolder();
+    await syncCourseDirectory(course.directory, folder.id);
+    await lecture.reload();
+
+    res.status(200).json({
+      message: "Upload complete",
+      lectureId: lecture.id,
+      mediaStatus: lecture.mediaStatus,
+      processing:
+        "Upload saved to cloud. Encoding for mobile streaming has started — see Upload progress.",
+    });
+  } catch (error) {
+    console.error("[studio-direct-upload] complete:", error);
+    res.status(500).json({ message: "Could not complete upload" });
+  }
+};

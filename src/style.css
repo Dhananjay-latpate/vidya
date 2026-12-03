@@ -1780,6 +1780,109 @@ select option {
   width: fit-content;
 }
 
+.teaching-lecture-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(69, 49, 45, 0.12);
+}
+
+.teaching-lecture-list-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.7;
+}
+
+.teaching-lecture-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.teaching-lecture-row-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.teaching-lecture-name {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.teaching-lecture-error {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #a33;
+  line-height: 1.35;
+}
+
+.teaching-badge {
+  display: inline-block;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: rgba(69, 49, 45, 0.1);
+  color: #45312d;
+}
+
+.teaching-badge--ready {
+  background: rgba(0, 166, 166, 0.15);
+  color: #007a7a;
+}
+
+.teaching-badge--pending,
+.teaching-badge--uploading {
+  background: rgba(255, 180, 0, 0.2);
+  color: #8a5a00;
+}
+
+.teaching-badge--processing {
+  background: rgba(80, 120, 255, 0.15);
+  color: #3050c0;
+}
+
+.teaching-badge--failed {
+  background: rgba(200, 50, 50, 0.12);
+  color: #a33;
+}
+
+.teaching-badge--draft {
+  background: rgba(69, 49, 45, 0.08);
+  opacity: 0.85;
+}
+
+.teaching-badge--local {
+  background: rgba(120, 80, 40, 0.12);
+  color: #6a4020;
+}
+
+.teaching-badge--cloud {
+  background: rgba(0, 120, 160, 0.12);
+  color: #067;
+}
+
+.teaching-retry-btn {
+  align-self: flex-start;
+  cursor: pointer;
+  border: 1px solid rgba(69, 49, 45, 0.25);
+  background: #fff;
+  color: #45312d;
+  border-radius: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
 .upload-jobs-panel {
   position: fixed;
   left: 0;

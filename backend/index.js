@@ -1,5 +1,5 @@
 import express from "express";
-import sequelize from "./config/database.js";
+import sequelize, { databaseDialect } from "./config/database.js";
 import crypto from "crypto";
 import cors from "cors";
 import passport from "passport";
@@ -125,7 +125,7 @@ const ensureServerScanColumns = async () => {
 
 const syncdb = async () => {
   await sequelize.sync({ logging: false });
-  console.log("Database & tables created!");
+  console.log(`Database ready (${databaseDialect()})`);
   await fsp.mkdir(MEDIA_LIBRARY_PATH, { recursive: true });
   await ensureUserPreferences();
   await ensureServerScanColumns();

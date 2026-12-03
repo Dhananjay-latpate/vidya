@@ -12,6 +12,14 @@ import {
   patchStudioLecture,
   getStudioLectureStatus,
 } from "../controllers/studioLectureController.js";
+import {
+  initStudioDirectUpload,
+  completeStudioDirectUpload,
+} from "../services/studioDirectUpload.js";
+import {
+  migrateStudioLecture,
+  migrateStudioCourseLegacy,
+} from "../services/studioLegacyMigrate.js";
 
 const router = Router();
 
@@ -20,6 +28,15 @@ router.use(isAuthenticated, isStaff);
 router.get("/courses", listStudioCourses);
 router.post("/courses", createStudioCourse);
 router.post("/courses/:courseId/sections", addStudioSection);
+router.post(
+  "/courses/:courseId/lectures/upload/init",
+  initStudioDirectUpload,
+);
+router.post(
+  "/courses/:courseId/lectures/upload/complete",
+  completeStudioDirectUpload,
+);
+
 router.post(
   "/courses/:courseId/lectures",
   prepareLectureUpload,
@@ -38,5 +55,7 @@ router.post(
 
 router.get("/lectures/:lectureId/status", getStudioLectureStatus);
 router.patch("/lectures/:lectureId", patchStudioLecture);
+router.post("/lectures/:lectureId/migrate", migrateStudioLecture);
+router.post("/courses/:courseId/migrate", migrateStudioCourseLegacy);
 
 export default router;

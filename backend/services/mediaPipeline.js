@@ -1,10 +1,15 @@
-import fs from "fs";
+import fs, { promises as fsp } from "fs";
 import path from "path";
 import { DATA_PATH } from "../config/path.js";
 import { Lecture } from "../models/index.js";
 import { isObjectStorageEnabled } from "../config/features.js";
-import { putObject } from "../utils/objectStorage.js";
+import {
+  putObject,
+  headObjectExists,
+  downloadObjectToFile,
+} from "../utils/objectStorage.js";
 import { packageLectureHls } from "../utils/hlsPackager.js";
+import { maybeDeleteLocalMaster } from "./localMasterCleanup.js";
 
 const DEFAULT_LIMIT = 1;
 
@@ -17,6 +22,17 @@ export const markLecturePendingUpload = async (lecturePath) => {
     storageProvider: "s3",
     processingError: null,
   });
+};
+
+export const markLecturePendingById = async (lectureId, objectKey) => {
+  if (!lectureId || !isObjectStorageEnabled()) return;
+  const patch = {
+    mediaStatus: "pending",
+    storageProvider: "s3",
+    processingError: null,
+  };
+  if (objectKey) patch.objectKey = objectKey;
+  await Lecture.update(patch, { where: { id: lectureId } });
 };
 
 const masterObjectKey = (lectureId, filePath) => {
@@ -37,10 +53,20 @@ export const processPendingMediaJobs = async (limit = DEFAULT_LIMIT) => {
 
   let processed = 0;
   for (const lecture of pending) {
-    if (!lecture.path || !fs.existsSync(lecture.path)) {
+    const remoteKey =
+      lecture.objectKey || masterObjectKey(lecture.id, lecture.path);
+    const hasRemoteMaster = remoteKey
+      ? await headObjectExists(remoteKey)
+      : false;
+    const localReady =
+      lecture.path &&
+      fs.existsSync(lecture.path) &&
+      fs.statSync(lecture.path).size > 0;
+
+    if (!hasRemoteMaster && !localReady) {
       await lecture.update({
         mediaStatus: "failed",
-        processingError: "Local master file missing",
+        processingError: "Master video missing in cloud and on disk",
       });
       continue;
     }
@@ -48,12 +74,26 @@ export const processPendingMediaJobs = async (limit = DEFAULT_LIMIT) => {
     await lecture.update({ mediaStatus: "processing", processingError: null });
 
     try {
-      const key = masterObjectKey(lecture.id, lecture.path);
-      const body = fs.createReadStream(lecture.path);
-      await putObject(key, body, "video/mp4");
+      const key = remoteKey;
+      if (!hasRemoteMaster && localReady) {
+        const body = fs.createReadStream(lecture.path);
+        await putObject(key, body, "video/mp4");
+      }
+
+      let encodePath = lecture.path;
+      if (!localReady || fs.statSync(lecture.path).size < 1024) {
+        const ext = path.extname(key) || ".mp4";
+        encodePath = path.join(
+          DATA_PATH,
+          "media-work",
+          `${lecture.id}-master${ext}`,
+        );
+        await fsp.mkdir(path.dirname(encodePath), { recursive: true });
+        await downloadObjectToFile(key, encodePath);
+      }
 
       const packed = await packageLectureHls(
-        lecture.path,
+        encodePath,
         lecture.id,
         path.join(DATA_PATH, "media-work"),
       );
@@ -65,6 +105,7 @@ export const processPendingMediaJobs = async (limit = DEFAULT_LIMIT) => {
         mediaStatus: "ready",
         processingError: null,
       });
+      await maybeDeleteLocalMaster(lecture);
       processed += 1;
     } catch (error) {
       console.error("[media] upload failed:", error);
