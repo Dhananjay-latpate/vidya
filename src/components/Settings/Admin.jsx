@@ -71,6 +71,49 @@ const Admin = () => {
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState("Completed successfully");
   const [toastType, setToastType] = useState("success");
+  const [enrollUserId, setEnrollUserId] = useState("");
+  const [enrollCourseId, setEnrollCourseId] = useState("");
+
+  const handleEnrollUser = async () => {
+    if (!enrollUserId || !enrollCourseId) return;
+    try {
+      await axios.post(
+        "/api/enrollments",
+        { userId: enrollUserId, courseId: enrollCourseId },
+        { withCredentials: true },
+      );
+      setToastMessage("Student enrolled");
+      setToastType("success");
+      setShowToast(true);
+    } catch (error) {
+      console.error(error);
+      setToastMessage("Enrollment failed");
+      setToastType("error");
+      setShowToast(true);
+    }
+  };
+
+  const handleCourseVisibility = async (courseId, visibility) => {
+    try {
+      await axios.patch(
+        `/api/admin/courses/${courseId}`,
+        { visibility },
+        { withCredentials: true },
+      );
+      const { data } = await axios.get("/api/admin/admin", {
+        withCredentials: true,
+      });
+      setAdminData(data);
+      setToastMessage("Course visibility updated");
+      setToastType("success");
+      setShowToast(true);
+    } catch (error) {
+      console.error(error);
+      setToastMessage("Failed to update course");
+      setToastType("error");
+      setShowToast(true);
+    }
+  };
 
   useEffect(() => {
     setShowConfirmation(false);
@@ -1056,6 +1099,70 @@ const Admin = () => {
             Last scan: {new Date(scanSchedule.lastRunAt).toLocaleString()}
           </div>
         )}
+      </div>
+      <div className="users-title">Classes & enrollment</div>
+      <p className="scan-schedule-next">
+        Set a course to &quot;Enrolled only&quot; and enable{" "}
+        <code>FEATURE_ENROLLMENT=true</code> on the server to restrict access.
+      </p>
+      <div className="enrollment-panel">
+        <label htmlFor="enroll-user">Student</label>
+        <select
+          id="enroll-user"
+          className="scan-trigger-select"
+          value={enrollUserId}
+          onChange={(e) => setEnrollUserId(e.target.value)}
+        >
+          <option value="">Select user</option>
+          {adminData?.users
+            ?.filter((user) => user.role === "user")
+            .map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.username}
+              </option>
+            ))}
+        </select>
+        <label htmlFor="enroll-course">Course</label>
+        <select
+          id="enroll-course"
+          className="scan-trigger-select"
+          value={enrollCourseId}
+          onChange={(e) => setEnrollCourseId(e.target.value)}
+        >
+          <option value="">Select course</option>
+          {adminData?.courses?.map((course) => (
+            <option key={course.id} value={course.id}>
+              {course.cleanedName}
+            </option>
+          ))}
+        </select>
+        <motion.div
+          className="modal-buttons"
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
+          style={{ color: "#00a6a6", marginTop: "0.75rem" }}
+          onClick={handleEnrollUser}
+        >
+          Enroll student
+        </motion.div>
+      </div>
+      <div className="course-visibility-list">
+        {adminData?.courses?.map((course) => (
+          <div key={course.id} className="course-visibility-row">
+            <span>{course.cleanedName}</span>
+            <select
+              className="scan-trigger-select"
+              value={course.visibility || "open"}
+              onChange={(e) =>
+                handleCourseVisibility(course.id, e.target.value)
+              }
+            >
+              <option value="open">Open</option>
+              <option value="enrolled_only">Enrolled only</option>
+              <option value="hidden">Hidden</option>
+            </select>
+          </div>
+        ))}
       </div>
       <div className="users-title">
         Users

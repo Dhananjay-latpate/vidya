@@ -1,4 +1,4 @@
-import { CourseFolder, User } from "../models/index.js";
+import { Course, CourseFolder, User } from "../models/index.js";
 const ALLOWED_ROLES = new Set(["user", "teacher", "admin"]);
 
 const createUser = async (req, res) => {
@@ -61,14 +61,18 @@ const removeUser = async (req, res) => {
 };
 const getAdminData = async (req, res) => {
   try {
-    const [users, folders] = await Promise.all([
+    const [users, folders, courses] = await Promise.all([
       User.findAll({
         attributes: ["id", "username", "role"],
       }),
       CourseFolder.findAll(),
+      Course.findAll({
+        attributes: ["id", "cleanedName", "visibility"],
+        order: [["cleanedName", "ASC"]],
+      }),
     ]);
 
-    res.status(200).json({ users, folders });
+    res.status(200).json({ users, folders, courses });
   } catch (error) {
     console.error(error);
     res.status(500).send("Internal server error");

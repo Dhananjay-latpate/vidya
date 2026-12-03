@@ -1,8 +1,10 @@
 import fs from "fs";
 import path from "path";
+import { DATA_PATH } from "../config/path.js";
 import { Lecture } from "../models/index.js";
 import { isObjectStorageEnabled } from "../config/features.js";
 import { putObject } from "../utils/objectStorage.js";
+import { packageLectureHls } from "../utils/hlsPackager.js";
 
 const DEFAULT_LIMIT = 1;
 
@@ -49,8 +51,17 @@ export const processPendingMediaJobs = async (limit = DEFAULT_LIMIT) => {
       const key = masterObjectKey(lecture.id, lecture.path);
       const body = fs.createReadStream(lecture.path);
       await putObject(key, body, "video/mp4");
+
+      const packed = await packageLectureHls(
+        lecture.path,
+        lecture.id,
+        path.join(DATA_PATH, "media-work"),
+      );
+
       await lecture.update({
         objectKey: key,
+        hlsManifestKey: packed.hlsManifestKey,
+        qualityMetadata: packed.qualityMetadata,
         mediaStatus: "ready",
         processingError: null,
       });

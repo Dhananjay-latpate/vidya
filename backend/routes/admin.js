@@ -26,6 +26,7 @@ import {
 } from "../controllers/index.js";
 import { scanManager } from "../utils/scanManager.js";
 import { Server } from "../models/index.js";
+import { patchCourseSettings } from "../controllers/courseAdminController.js";
 const router = Router();
 
 router.post("/register", isAdminOrFirstStartUp, register);
@@ -106,5 +107,6 @@ router.post("/update-category", isAdmin, updateCategory);
 router.post("/delete-category", isAdmin, deleteCategory);
 router.post("/update-instructor", isAdmin, updateInstructor);
 router.post("/delete-instructor", isAdmin, deleteInstructor);
+router.patch("/courses/:courseId", isAdmin, patchCourseSettings);
 
 export default router;
