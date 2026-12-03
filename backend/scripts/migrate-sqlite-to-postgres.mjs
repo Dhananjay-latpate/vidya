@@ -10,23 +10,11 @@ import { QueryTypes } from "sequelize";
 import { DB_PATH } from "../config/path.js";
 import { buildSequelize } from "../config/database.js";
 import {
-  User,
-  Server,
-  Category,
-  Instructor,
-  CourseFolder,
-  Course,
-  Section,
-  Lecture,
-  PathFile,
-  TagsAndBookmark,
-  LectureProgress,
-  CourseProgress,
-  DailyWatch,
-  Enrollment,
-  Announcement,
-  TrackingSystem,
-} from "../models/index.js";
+  CATALOG_MODELS,
+  TABLE_SESSIONS,
+  countOnSequelize,
+  formatCountTable,
+} from "./catalogCounts.mjs";
 
 const sqlitePath = process.env.SQLITE_SOURCE_PATH || DB_PATH;
 const databaseUrl = process.env.DATABASE_URL;
@@ -38,24 +26,7 @@ if (!databaseUrl || !/^postgres(ql)?:\/\//i.test(databaseUrl)) {
 
 const sqlite = buildSequelize({ dialect: "sqlite", storage: sqlitePath });
 
-const MODEL_ORDER = [
-  User,
-  Server,
-  Category,
-  Instructor,
-  CourseFolder,
-  Course,
-  Section,
-  Lecture,
-  PathFile,
-  TagsAndBookmark,
-  LectureProgress,
-  CourseProgress,
-  DailyWatch,
-  Enrollment,
-  Announcement,
-  TrackingSystem,
-];
+const MODEL_ORDER = CATALOG_MODELS;
 
 const copySessions = async (target) => {
   const tableName = "Sessions";
@@ -91,12 +62,50 @@ const copySessions = async (target) => {
   return rows.length;
 };
 
+const truncatePostgresCatalog = async (target) => {
+  if (process.env.MIGRATE_TRUNCATE_POSTGRES !== "true") {
+    console.error(
+      "Refusing truncate: set MIGRATE_TRUNCATE_POSTGRES=true to wipe Postgres catalog tables first.",
+    );
+    process.exit(1);
+  }
+  const tableNames = [
+    ...MODEL_ORDER.map((Model) => `"${Model.getTableName()}"`),
+    `"${TABLE_SESSIONS}"`,
+  ];
+  await target.query(`TRUNCATE ${tableNames.join(", ")} CASCADE`);
+  console.log("Postgres catalog tables truncated");
+};
+
 const main = async () => {
   const target = (await import("../config/database.js")).default;
   await sqlite.authenticate();
   await target.authenticate();
   console.log(`SQLite: ${sqlitePath}`);
   console.log("Postgres: connected");
+
+  const pgBefore = await countOnSequelize(target, "postgres");
+  const sqliteCounts = await countOnSequelize(sqlite, "sqlite");
+  console.log("\nBefore migrate — Postgres:");
+  console.log(formatCountTable(pgBefore));
+  console.log("\nSource — SQLite:");
+  console.log(formatCountTable(sqliteCounts));
+
+  const pgTotal = pgBefore.reduce((n, r) => n + r.count, 0);
+  const sqliteTotal = sqliteCounts.reduce((n, r) => n + r.count, 0);
+
+  if (process.env.MIGRATE_TRUNCATE_POSTGRES === "true" && pgTotal > 0) {
+    await truncatePostgresCatalog(target);
+  } else if (pgTotal > 0 && sqliteTotal > pgTotal) {
+    console.error(
+      "\nPostgres already has data but SQLite has more rows. Set MIGRATE_TRUNCATE_POSTGRES=true for a one-time full replace, or remove DATABASE_URL to stay on SQLite.",
+    );
+    process.exit(1);
+  } else if (pgTotal > 0 && sqliteTotal > 0) {
+    console.warn(
+      "Postgres already has rows; non-empty tables are skipped. For a full SQLite copy, set MIGRATE_TRUNCATE_POSTGRES=true.",
+    );
+  }
 
   await target.sync({ alter: false });
   console.log("Postgres schema synced");
@@ -135,9 +144,15 @@ const main = async () => {
 
   total += await copySessions(target);
 
+  const pgAfter = await countOnSequelize(target, "postgres");
+  console.log("\nAfter migrate — Postgres:");
+  console.log(formatCountTable(pgAfter));
+
   await sqlite.close();
   await target.close();
-  console.log(`Done. ${total} rows copied. Point vidya service at DATABASE_URL and redeploy.`);
+  console.log(
+    `\nDone. ${total} rows copied. Run: npm run db:verify-catalog -w backend`,
+  );
 };
 
 main().catch((error) => {
