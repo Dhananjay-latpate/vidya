@@ -6,6 +6,7 @@ import {
   Instructor,
   Category,
 } from "../models/index.js";
+import { listVisibleCourseIds } from "../services/entitlement.js";
 
 export const advancedSearch = async (query, limit = 5) => {
   if (!query || query.trim() === "") {
@@ -143,11 +144,23 @@ export const advancedSearch = async (query, limit = 5) => {
   }
 };
 
+const filterSearchByVisibility = (results, visibleCourseIds) => {
+  const visible = new Set(visibleCourseIds);
+  return {
+    courses: results.courses.filter((row) => visible.has(row.id)),
+    sections: results.sections.filter((row) => visible.has(row.courseId)),
+    lectures: results.lectures.filter((row) => visible.has(row.courseId)),
+    instructors: results.instructors,
+    categories: results.categories,
+  };
+};
+
 export const doSearch = async (req, res) => {
   const { query, limit } = req.query;
   try {
     const results = await advancedSearch(query, limit);
-    res.json(results);
+    const visibleCourseIds = await listVisibleCourseIds(req.user);
+    res.json(filterSearchByVisibility(results, visibleCourseIds));
   } catch (error) {
     console.error(error);
     res.status(500).send("Internal Server Error");

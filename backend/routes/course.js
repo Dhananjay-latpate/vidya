@@ -29,7 +29,28 @@ import {
   sendHlsSegment,
 } from "../utils/hlsSession.js";
 import { getStreamingAdvice } from "../utils/streamPrepare.js";
+import {
+  assertCanViewCourse,
+  filterLecturesForUser,
+  listVisibleCoursesWhere,
+} from "../services/entitlement.js";
+import { requireLecturePlayback } from "../middleware/entitlement.js";
+import { issuePlaybackGrant } from "../services/playbackGrant.js";
 const router = Router();
+
+const filterCourseSyllabus = (courseData, user) => {
+  if (!courseData?.sections) return courseData;
+  for (const section of courseData.sections) {
+    if (Array.isArray(section.lectures)) {
+      section.lectures = filterLecturesForUser(
+        section.lectures,
+        user,
+        courseData,
+      );
+    }
+  }
+  return courseData;
+};
 const videoQualityPattern = /^(direct|auto|original|\d{3,4}p)$/;
 const convertSRTToWebVTT = (srtContent) => {
   return [
@@ -146,9 +167,25 @@ const findVideoLecture = async (lectureId) => {
   return lecture;
 };
 
+router.post("/playback/grant", isAuthenticated, async (req, res) => {
+  try {
+    const lectureId = req.body?.lectureId;
+    if (!lectureId) {
+      return res.status(400).json({ message: "lectureId is required" });
+    }
+    const grant = await issuePlaybackGrant(req.user, lectureId);
+    res.json(grant);
+  } catch (error) {
+    const status = error.status || 500;
+    console.error(error);
+    res.status(status).json({ message: error.message || "Playback denied" });
+  }
+});
+
 router.get("/", isAuthenticated, async (req, res) => {
   try {
-    const course = await Course.findAll();
+    const where = await listVisibleCoursesWhere(req.user);
+    const course = await Course.findAll({ where });
     res.status(200).json(course);
   } catch (error) {
     console.error(error);
@@ -160,6 +197,7 @@ router.post("/player", isAuthenticated, async (req, res) => {
   try {
     const { CourseId } = req.body;
     const UserId = req.user.id;
+    await assertCanViewCourse(req.user, CourseId);
     const courseData = await Course.findByPk(CourseId, {
       include: [
         {
@@ -177,6 +215,9 @@ router.post("/player", isAuthenticated, async (req, res) => {
               "cleanedName",
               "subtitles",
               "duration",
+              "publishStatus",
+              "mediaStatus",
+              "scheduledAt",
             ],
             include: {
               model: LectureProgress,
@@ -209,9 +250,11 @@ router.post("/player", isAuthenticated, async (req, res) => {
       deflang: req.user.deflang,
       defvideo: req.user.defvideo,
     };
-    res.json([courseData, preferences]);
+    res.json([filterCourseSyllabus(courseData, req.user), preferences]);
   } catch (error) {
+    const status = error.status || 500;
     console.error(error);
+    res.status(status).send(error.message || "Failed to load player");
   }
 });
 const getCourseData = async (CourseId) => {
@@ -262,8 +305,12 @@ const getCourseData = async (CourseId) => {
 router.post("/individual", isAuthenticated, async (req, res) => {
   try {
     const { CourseId } = req.body;
+    await assertCanViewCourse(req.user, CourseId);
 
     const courseData = await getCourseData(CourseId);
+    if (courseData.course) {
+      filterCourseSyllabus(courseData.course, req.user);
+    }
     res.json({ ...courseData, role: req.user.role });
   } catch (error) {
     console.error(error);
@@ -287,6 +334,7 @@ router.get(
   "/stream/:LectureId",
   verifyQueryToken,
   isAuthenticated,
+  requireLecturePlayback,
   async (req, res) => {
     const lecture = await findVideoLecture(req.params.LectureId);
     if (!lecture) {
@@ -301,6 +349,7 @@ router.get(
   "/qualities/:LectureId",
   verifyQueryToken,
   isAuthenticated,
+  requireLecturePlayback,
   async (req, res) => {
     try {
       const lecture = await findVideoLecture(req.params.LectureId);
@@ -462,6 +511,7 @@ router.get(
   "/hls/:LectureId/playlist.m3u8",
   verifyQueryToken,
   isAuthenticated,
+  requireLecturePlayback,
   async (req, res) => {
     try {
       const session = await openSessionForLecture(req, res);
@@ -477,6 +527,7 @@ router.get(
   "/transcode/:LectureId",
   verifyQueryToken,
   isAuthenticated,
+  requireLecturePlayback,
   async (req, res) => {
     try {
       const lecture = await findVideoLecture(req.params.LectureId);
@@ -553,6 +604,7 @@ router.get(
   "/download/:LectureId",
   verifyQueryToken,
   isAuthenticated,
+  requireLecturePlayback,
   async (req, res) => {
     try {
       const { LectureId } = req.params;

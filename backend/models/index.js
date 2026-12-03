@@ -11,7 +11,10 @@ import Instructor from "./Instructor.js";
 import PathFile from "./PathFile.js";
 import TagsAndBookmark from "./TagsAndBookmark.js";
 import CourseProgress from "./CourseProgress.js";
+import Enrollment from "./Enrollment.js";
+import Announcement from "./Announcement.js";
 import sequelize from "../config/database.js";
+import { Op } from "sequelize";
 
 CourseFolder.hasMany(Course, { foreignKey: "CourseFolderId", as: "courses" });
 Course.belongsTo(CourseFolder, {
@@ -101,6 +104,36 @@ Lecture.hasMany(CourseProgress, {
 });
 CourseProgress.belongsTo(Lecture, { foreignKey: "LectureId", as: "lecture" });
 
+User.hasMany(Enrollment, {
+  foreignKey: "UserId",
+  as: "enrollments",
+  onDelete: "CASCADE",
+  hooks: true,
+});
+Enrollment.belongsTo(User, { foreignKey: "UserId", as: "user" });
+Course.hasMany(Enrollment, {
+  foreignKey: "CourseId",
+  as: "enrollments",
+  onDelete: "CASCADE",
+  hooks: true,
+});
+Enrollment.belongsTo(Course, { foreignKey: "CourseId", as: "course" });
+
+Course.hasMany(Announcement, {
+  foreignKey: "CourseId",
+  as: "announcements",
+  onDelete: "CASCADE",
+  hooks: true,
+});
+Announcement.belongsTo(Course, { foreignKey: "CourseId", as: "course" });
+User.hasMany(Announcement, {
+  foreignKey: "authorUserId",
+  as: "announcements",
+  onDelete: "SET NULL",
+  hooks: true,
+});
+Announcement.belongsTo(User, { foreignKey: "authorUserId", as: "author" });
+
 const transformWatchtimeData = (data, maxCategories = 5) => {
   const result = {
     totalWatchtime: 0,
@@ -177,6 +210,7 @@ const TrackingSystem = {
     await lectureprogresses.update({
       progress,
       watchTime: lectureprogresses.watchTime + seconds,
+      lastWatchAt: new Date(),
     });
 
     const [courseprogress] = await CourseProgress.findOrCreate({
@@ -296,5 +330,8 @@ export {
   PathFile,
   TagsAndBookmark,
   CourseProgress,
+  Enrollment,
+  Announcement,
   TrackingSystem,
+  Op,
 };

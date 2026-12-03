@@ -99,6 +99,13 @@ const createStudioCourse = async (req, res) => {
       folder.id,
     );
 
+    if (synced?.id) {
+      await Course.update(
+        { ownerUserId: req.user.id },
+        { where: { id: synced.id } },
+      );
+    }
+
     res.status(201).json({
       message: "Course created",
       course: synced,

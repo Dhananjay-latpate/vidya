@@ -204,6 +204,25 @@ const Home = ({ category }) => {
             </div>
           </div>
 
+          {homeData?.announcements?.length > 0 && (
+            <div className="home-announcements">
+              <p className="pinned-title">ANNOUNCEMENTS</p>
+              <div className="announcement-list">
+                {homeData.announcements.map((item) => (
+                  <div className="announcement-card" key={item.id}>
+                    <div className="announcement-meta">
+                      <span className="announcement-course">
+                        {item.course?.cleanedName || "Course"}
+                      </span>
+                    </div>
+                    <div className="announcement-title">{item.title}</div>
+                    <div className="announcement-body">{item.body}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="continue">
             <div className="title-scroll-buttons">
               <p className="pinned-title">CONTINUE LEARNING</p>

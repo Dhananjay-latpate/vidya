@@ -15,6 +15,7 @@ const LectureProgress = sequelize.define("LectureProgress", {
     allowNull: false,
     defaultValue: 0,
   },
+  lastWatchAt: DataTypes.DATE,
 });
 
 export default LectureProgress;

@@ -1,0 +1,69 @@
+import {
+  HeadObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { isObjectStorageEnabled } from "../config/features.js";
+import { storageConfig } from "../config/storage.js";
+
+let client;
+
+const getClient = () => {
+  if (!isObjectStorageEnabled()) {
+    throw new Error("Object storage is not configured");
+  }
+  if (!client) {
+    const config = storageConfig();
+    client = new S3Client({
+      region: config.region,
+      endpoint: config.endpoint,
+      credentials: {
+        accessKeyId: config.accessKeyId,
+        secretAccessKey: config.secretAccessKey,
+      },
+      forcePathStyle: config.endpoint.includes("storageapi.dev"),
+    });
+  }
+  return client;
+};
+
+export const headObject = async (key) => {
+  const config = storageConfig();
+  const command = new HeadObjectCommand({
+    Bucket: config.bucket,
+    Key: key,
+  });
+  return getClient().send(command);
+};
+
+export const putObject = async (key, body, contentType) => {
+  const config = storageConfig();
+  const command = new PutObjectCommand({
+    Bucket: config.bucket,
+    Key: key,
+    Body: body,
+    ContentType: contentType,
+  });
+  return getClient().send(command);
+};
+
+export const getSignedObjectUrl = async (key, expiresIn) => {
+  const config = storageConfig();
+  const command = new GetObjectCommand({
+    Bucket: config.bucket,
+    Key: key,
+  });
+  const ttl = expiresIn ?? config.signTtlSeconds;
+  return getSignedUrl(getClient(), command, { expiresIn: ttl });
+};
+
+export const getCdnUrlForKey = (key) => {
+  const config = storageConfig();
+  if (config.publicBaseUrl) {
+    const base = config.publicBaseUrl.replace(/\/$/, "");
+    return `${base}/${key}`;
+  }
+  return null;
+};
