@@ -17,10 +17,11 @@ import instructorRoutes from "./routes/instructor.js";
 import dashboardRoutes from "./routes/dashboard.js";
 import userRoutes from "./routes/user.js";
 import searchRoutes from "./routes/search.js";
+import studioRoutes from "./routes/studio.js";
 import { populateUser } from "./middleware/owner.js";
 import { promises as fsp } from "fs";
 import path from "path";
-import { ASSETS_PATH, WEB_PATH, PORT } from "./config/path.js";
+import { ASSETS_PATH, MEDIA_LIBRARY_PATH, WEB_PATH, PORT } from "./config/path.js";
 import { expressSecret } from "./config/secrets.js";
 import { warmUpVideoEncoder } from "./utils/transcode.js";
 import { initHlsSessions, shutdownHlsSessions } from "./utils/hlsSession.js";
@@ -120,6 +121,7 @@ const ensureServerScanColumns = async () => {
 const syncdb = async () => {
   await sequelize.sync({ logging: false });
   console.log("Database & tables created!");
+  await fsp.mkdir(MEDIA_LIBRARY_PATH, { recursive: true });
   await ensureUserPreferences();
   await ensureServerScanColumns();
   const [server] = await Server.findOrCreate({
@@ -238,6 +240,7 @@ app.use("/api/category", categoryRoutes);
 app.use("/api/instructor", instructorRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/search", searchRoutes);
+app.use("/api/studio", studioRoutes);
 
 app.get("/isFirstStartUp", async (req, res) => {
   const server = await Server.findAll();

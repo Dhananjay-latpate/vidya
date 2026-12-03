@@ -1,0 +1,215 @@
+import path from "path";
+import fs, { promises as fsp } from "fs";
+import { Course, CourseFolder, Section } from "../models/index.js";
+import { MEDIA_LIBRARY_PATH } from "../config/path.js";
+import {
+  normalizePath,
+  syncCourseDirectory,
+} from "./courseController.js";
+
+const pad2 = (n) => String(n).padStart(2, "0");
+
+const sanitizeLabel = (name) =>
+  String(name || "Untitled")
+    .replace(/[/\\<>:"|?*]/g, "")
+    .trim()
+    .slice(0, 120) || "Untitled";
+
+const nextNumericPrefix = async (directory) => {
+  await fsp.mkdir(directory, { recursive: true });
+  const entries = await fsp.readdir(directory, { withFileTypes: true });
+  let max = 0;
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const match = entry.name.match(/^(\d+)/);
+    if (match) max = Math.max(max, parseInt(match[1], 10));
+  }
+  return max + 1;
+};
+
+const nextLectureNumber = async (sectionPath) => {
+  const entries = await fsp.readdir(sectionPath, { withFileTypes: true });
+  let max = 0;
+  for (const entry of entries) {
+    if (entry.isDirectory()) continue;
+    const match = entry.name.match(/^(\d+)/);
+    if (match) max = Math.max(max, parseInt(match[1], 10));
+  }
+  return max + 1;
+};
+
+const ensureStudioCourseFolder = async () => {
+  const directory = normalizePath(MEDIA_LIBRARY_PATH);
+  await fsp.mkdir(directory, { recursive: true });
+  let folder = await CourseFolder.findOne({ where: { directory } });
+  if (!folder) {
+    const stats = await fs.promises.stat(directory);
+    folder = await CourseFolder.create({
+      directory,
+      lastModified: stats.mtime,
+      lastChecked: new Date(),
+    });
+  }
+  return folder;
+};
+
+const listStudioCourses = async (_req, res) => {
+  try {
+    const folder = await ensureStudioCourseFolder();
+    const courses = await Course.findAll({
+      where: { CourseFolderId: folder.id },
+      include: [
+        {
+          model: Section,
+          as: "sections",
+          attributes: ["id", "originalName", "cleanedName", "order"],
+        },
+      ],
+      order: [
+        ["cleanedName", "ASC"],
+        [{ model: Section, as: "sections" }, "order", "ASC"],
+      ],
+    });
+    res.json({ courses, mediaRoot: folder.directory });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Failed to list courses" });
+  }
+};
+
+const createStudioCourse = async (req, res) => {
+  const title = sanitizeLabel(req.body?.title);
+  const sectionTitle = sanitizeLabel(
+    req.body?.sectionTitle || "Introduction",
+  );
+
+  try {
+    const folder = await ensureStudioCourseFolder();
+    const courseNum = await nextNumericPrefix(MEDIA_LIBRARY_PATH);
+    const courseDirName = `${pad2(courseNum)} ${title}`;
+    const coursePath = path.join(MEDIA_LIBRARY_PATH, courseDirName);
+    const sectionDirName = `${pad2(1)} ${sectionTitle}`;
+    const sectionPath = path.join(coursePath, sectionDirName);
+
+    await fsp.mkdir(sectionPath, { recursive: true });
+
+    const synced = await syncCourseDirectory(
+      normalizePath(coursePath),
+      folder.id,
+    );
+
+    res.status(201).json({
+      message: "Course created",
+      course: synced,
+      directory: coursePath,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Failed to create course" });
+  }
+};
+
+const addStudioSection = async (req, res) => {
+  const { courseId } = req.params;
+  const sectionTitle = sanitizeLabel(req.body?.title || "New section");
+
+  try {
+    const course = await Course.findByPk(courseId);
+    if (!course?.directory) {
+      return res.status(404).json({ message: "Course not found" });
+    }
+
+    const sectionNum = await nextNumericPrefix(course.directory);
+    const sectionDirName = `${pad2(sectionNum)} ${sectionTitle}`;
+    const sectionPath = path.join(course.directory, sectionDirName);
+    await fsp.mkdir(sectionPath, { recursive: true });
+
+    const folder = await ensureStudioCourseFolder();
+    const synced = await syncCourseDirectory(course.directory, folder.id);
+
+    res.status(201).json({
+      message: "Section added",
+      course: synced,
+      sectionPath,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Failed to add section" });
+  }
+};
+
+const prepareLectureUpload = async (req, res, next) => {
+  try {
+    const { courseId } = req.params;
+    const sectionId = req.body?.sectionId;
+    const lectureTitle = sanitizeLabel(req.body?.title || "Lecture");
+
+    const course = await Course.findByPk(courseId);
+    if (!course?.directory || !fs.existsSync(course.directory)) {
+      return res.status(404).json({ message: "Course not found" });
+    }
+
+    let section = sectionId
+      ? await Section.findOne({ where: { id: sectionId, CourseId: course.id } })
+      : await Section.findOne({
+          where: { CourseId: course.id },
+          order: [["order", "ASC"]],
+        });
+
+    if (!section) {
+      return res
+        .status(400)
+        .json({ message: "Add at least one section before uploading lectures" });
+    }
+
+    const sectionPath = path.join(course.directory, section.originalName);
+    if (!fs.existsSync(sectionPath)) {
+      await fsp.mkdir(sectionPath, { recursive: true });
+    }
+
+    const lectureNum = await nextLectureNumber(sectionPath);
+    const originalName = String(req.body?.originalFilename || "").toLowerCase();
+    const extMatch = originalName.match(/\.(mp4|mkv|avi|mov|webm)$/);
+    const safeExt = extMatch ? `.${extMatch[1]}` : ".mp4";
+
+    req.lectureUploadDir = sectionPath;
+    req.lectureUploadFilename = `${pad2(lectureNum)} ${lectureTitle}${safeExt}`;
+    req.studioCourse = course;
+    req.studioSection = section;
+    next();
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Failed to prepare upload" });
+  }
+};
+
+const finalizeLectureUpload = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: "Video file is required" });
+    }
+
+    const folder = await ensureStudioCourseFolder();
+    const synced = await syncCourseDirectory(
+      req.studioCourse.directory,
+      folder.id,
+    );
+
+    res.status(201).json({
+      message: "Lecture uploaded",
+      file: req.file.filename,
+      course: synced,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Failed to save lecture" });
+  }
+};
+
+export {
+  listStudioCourses,
+  createStudioCourse,
+  addStudioSection,
+  prepareLectureUpload,
+  finalizeLectureUpload,
+};

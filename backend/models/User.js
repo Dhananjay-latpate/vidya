@@ -42,7 +42,7 @@ const User = sequelize.define("User", {
     allowNull: false,
   },
   role: {
-    type: DataTypes.ENUM("user", "admin"),
+    type: DataTypes.ENUM("user", "teacher", "admin"),
     defaultValue: "user",
   },
   featuredCourse: DataTypes.UUIDV4,

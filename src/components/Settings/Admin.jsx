@@ -12,6 +12,7 @@ import {
   FileBlank,
 } from "../../assets";
 import axios from "../../api/axiosInstance";
+import { roleLabel } from "./CourseStudio";
 
 const formatElapsed = (seconds) => {
   const minutes = Math.floor(seconds / 60);
@@ -54,6 +55,8 @@ const Admin = () => {
   const wasScanningRef = useRef(false);
   const [newUserName, setNewUserName] = useState("");
   const [newUserPassword, setNewUserPassword] = useState("");
+  const [newUserRole, setNewUserRole] = useState("user");
+  const [inputValueRole, setInputValueRole] = useState("user");
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [action, setAction] = useState("");
   const [activeTab, setActiveTab] = useState("profile");
@@ -199,6 +202,7 @@ const Admin = () => {
     setSelectedUser(user);
     setIsModalOpen(true);
     setInputValue(user.username);
+    setInputValueRole(user.role || "user");
   };
   const handleUserChangeByAdmin = async () => {
     setShowToast(false);
@@ -230,6 +234,7 @@ const Admin = () => {
     if (inputValue) updateData.username = inputValue;
     if (inputValuePass) updateData.password = inputValuePass;
     updateData.id = selectedUser.id;
+    if (inputValueRole) updateData.role = inputValueRole;
 
     try {
       const response = await axios.post("/api/admin/update-user", updateData, {
@@ -276,6 +281,7 @@ const Admin = () => {
   const closeAddUserModal = () => {
     setIsAddUserModalOpen(false);
     setNewUserName("");
+    setNewUserRole("user");
   };
 
   const openAddFolderModal = () => {
@@ -376,6 +382,7 @@ const Admin = () => {
         {
           username: newUserName.trim(),
           password: newUserPassword,
+          role: newUserRole,
         },
         { withCredentials: true }
       );
@@ -754,7 +761,7 @@ const Admin = () => {
       case "profile":
         return (
           <div className="modal-profile">
-            <div className="modal-heading">{selectedUser.name}</div>
+            <div className="modal-heading">{selectedUser.username}</div>
             <label htmlFor="">Username</label>
             <input
               type="text"
@@ -769,6 +776,17 @@ const Admin = () => {
               value={inputValuePass}
               type="password"
             />
+            <label htmlFor="user-role">Role</label>
+            <select
+              id="user-role"
+              className="scan-trigger-select"
+              value={inputValueRole}
+              onChange={(e) => setInputValueRole(e.target.value)}
+            >
+              <option value="user">Student</option>
+              <option value="teacher">Teacher</option>
+              <option value="admin">Admin</option>
+            </select>
             <motion.div
               className="modal-buttons"
               whileHover={{ scale: 1.1 }}
@@ -783,7 +801,7 @@ const Admin = () => {
       case "admin":
         return (
           <>
-            <div className="user-edit-title">{selectedUser.name}</div>
+            <div className="user-edit-title">{selectedUser.username}</div>
             <div className="modal-action-button">
               <motion.div
                 className="modal-buttons"
@@ -807,7 +825,7 @@ const Admin = () => {
             {showConfirmation && (
               <div className="confirmation-popup">
                 <p className="confirmation-message">
-                  Are you sure you want to {action} {selectedUser?.name}?
+                  Are you sure you want to {action} {selectedUser?.username}?
                 </p>
                 <div className="confirmation-buttons">
                   <motion.div
@@ -1052,7 +1070,10 @@ const Admin = () => {
       <div className="user-list">
         {adminData?.users?.map((user) => (
           <div key={user.id} className="user-item">
-            <div className="user-info">{user.username}</div>
+            <div className="user-info">
+              {user.username}
+              <span className="user-role-badge">{roleLabel(user.role)}</span>
+            </div>
             <div
               className="svg-div"
               title="Edit User"
@@ -1113,6 +1134,17 @@ const Admin = () => {
                   value={newUserPassword}
                   onChange={(e) => setNewUserPassword(e.target.value)}
                 />
+                <label htmlFor="new-user-role">Role</label>
+                <select
+                  id="new-user-role"
+                  className="scan-trigger-select"
+                  value={newUserRole}
+                  onChange={(e) => setNewUserRole(e.target.value)}
+                >
+                  <option value="user">Student</option>
+                  <option value="teacher">Teacher</option>
+                  <option value="admin">Admin</option>
+                </select>
                 <div className="modal-buttons-group-user">
                   <motion.div
                     className="modal-buttons"

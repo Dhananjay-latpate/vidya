@@ -4,6 +4,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import Toast from "../components/Toast/Toast";
 import PreNav from "../components/Navbar/PreNav";
 import Admin from "../components/Settings/Admin";
+import CourseStudio from "../components/Settings/CourseStudio";
 import { useAuth } from "../context/AuthContext";
 import axios from "../api/axiosInstance";
 const Settings = () => {
@@ -12,9 +13,12 @@ const Settings = () => {
   const { user } = useAuth();
   const path = location.pathname.split("/").pop();
 
+  const isStaff = user?.role === "admin" || user?.role === "teacher";
+
   const tabs = [
     { id: "profile", label: "Profile" },
     { id: "display", label: "Display" },
+    ...(isStaff ? [{ id: "teaching", label: "Teaching" }] : []),
     ...(user?.role === "admin" ? [{ id: "admin", label: "Admin" }] : []),
   ];
 
@@ -23,6 +27,11 @@ const Settings = () => {
 
   useEffect(() => {
     if (path === "admin" && user?.role !== "admin") {
+      navigate(`/settings/${tabs[0].id}`, { replace: true });
+      return;
+    }
+
+    if (path === "teaching" && !isStaff) {
       navigate(`/settings/${tabs[0].id}`, { replace: true });
       return;
     }
@@ -60,6 +69,7 @@ const Settings = () => {
           <div style={{ height: "100%" }} key={activeTab}>
             {activeTab === "profile" && <ProfileSettings user={user} />}
             {activeTab === "display" && <DisplaySettings />}
+            {activeTab === "teaching" && isStaff && <CourseStudio />}
             {activeTab === "admin" && user?.role === "admin" && <Admin />}
           </div>
         </div>
