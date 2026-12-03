@@ -7,7 +7,12 @@ import {
   putObject,
   headObjectExists,
   downloadObjectToFile,
+  getSignedObjectUrl,
 } from "../utils/objectStorage.js";
+import {
+  dispatchBurstEncode,
+  shouldRunLocalMediaEncoder,
+} from "./mediaEncodeDispatch.js";
 import { packageLectureHls } from "../utils/hlsPackager.js";
 import { probeFormatDuration } from "../utils/transcode.js";
 import {
@@ -18,17 +23,6 @@ import { maybeDeleteLocalMaster } from "./localMasterCleanup.js";
 
 const DEFAULT_LIMIT = 1;
 
-export const markLecturePendingUpload = async (lecturePath) => {
-  if (!lecturePath || !isObjectStorageEnabled()) return;
-  const lecture = await Lecture.findOne({ where: { path: lecturePath } });
-  if (!lecture) return;
-  await lecture.update({
-    mediaStatus: "pending",
-    storageProvider: "s3",
-    processingError: null,
-  });
-};
-
 export const markLecturePendingById = async (lectureId, objectKey) => {
   if (!lectureId || !isObjectStorageEnabled()) return;
   const patch = {
@@ -38,6 +32,27 @@ export const markLecturePendingById = async (lectureId, objectKey) => {
   };
   if (objectKey) patch.objectKey = objectKey;
   await Lecture.update(patch, { where: { id: lectureId } });
+  await dispatchBurstEncode({
+    lectureId,
+    objectKey: objectKey || null,
+    trigger: "pending",
+  });
+};
+
+export const markLecturePendingUpload = async (lecturePath) => {
+  if (!lecturePath || !isObjectStorageEnabled()) return;
+  const lecture = await Lecture.findOne({ where: { path: lecturePath } });
+  if (!lecture) return;
+  await lecture.update({
+    mediaStatus: "pending",
+    storageProvider: "s3",
+    processingError: null,
+  });
+  await dispatchBurstEncode({
+    lectureId: lecture.id,
+    objectKey: lecture.objectKey,
+    trigger: "pending",
+  });
 };
 
 const masterObjectKey = (lectureId, filePath) => {
@@ -48,6 +63,9 @@ const masterObjectKey = (lectureId, filePath) => {
 export const processPendingMediaJobs = async (limit = DEFAULT_LIMIT) => {
   if (!isObjectStorageEnabled()) {
     return { processed: 0, reason: "storage_disabled" };
+  }
+  if (!shouldRunLocalMediaEncoder()) {
+    return { processed: 0, queued: 0, reason: "gpu_burst_dispatch" };
   }
 
   const pending = await Lecture.findAll({
@@ -85,16 +103,27 @@ export const processPendingMediaJobs = async (limit = DEFAULT_LIMIT) => {
         await putObject(key, body, "video/mp4");
       }
 
+      const useRemoteMaster =
+        String(process.env.MEDIA_ENCODE_FROM_R2_URL || "true").toLowerCase() !==
+        "false";
       let encodePath = lecture.path;
+      let downloadedMasterPath = null;
+
       if (!localReady || fs.statSync(lecture.path).size < 1024) {
-        const ext = path.extname(key) || ".mp4";
-        encodePath = path.join(
-          DATA_PATH,
-          "media-work",
-          `${lecture.id}-master${ext}`,
-        );
-        await fsp.mkdir(path.dirname(encodePath), { recursive: true });
-        await downloadObjectToFile(key, encodePath);
+        if (hasRemoteMaster && useRemoteMaster) {
+          const ttl = Number(process.env.MEDIA_ENCODE_SIGN_TTL_SECONDS || 14_400);
+          encodePath = await getSignedObjectUrl(key, ttl);
+        } else {
+          const ext = path.extname(key) || ".mp4";
+          downloadedMasterPath = path.join(
+            DATA_PATH,
+            "media-work",
+            `${lecture.id}-master${ext}`,
+          );
+          await fsp.mkdir(path.dirname(downloadedMasterPath), { recursive: true });
+          await downloadObjectToFile(key, downloadedMasterPath);
+          encodePath = downloadedMasterPath;
+        }
       }
 
       const packed = await packageLectureHls(
@@ -102,6 +131,10 @@ export const processPendingMediaJobs = async (limit = DEFAULT_LIMIT) => {
         lecture.id,
         path.join(DATA_PATH, "media-work"),
       );
+
+      if (downloadedMasterPath) {
+        await fsp.rm(downloadedMasterPath, { force: true }).catch(() => {});
+      }
 
       const duration = await probeFormatDuration(encodePath);
       const readyPatch = {
