@@ -93,6 +93,28 @@ curl -b cookies.txt https://<your-app>/api/admin/storage/health
 
 (Admin session required.) Expect `{ "ok": true, "bucket": "vidya-lectures" }`.
 
+### Direct teacher upload (multipart to R2)
+
+When storage is configured, Teaching uploads send file bytes **straight to R2** (not through Railway).
+
+**Required — R2 CORS** (bucket `vidya-lectures` → Settings → CORS policy):
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://YOUR-RAILWAY-DOMAIN.up.railway.app"],
+    "AllowedMethods": ["GET", "PUT", "HEAD"],
+    "AllowedHeaders": ["*"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+Use your live VIDYA URL as the origin (e.g. from Railway → service → Public domain). Without CORS, part uploads fail in the mobile browser.
+
+API flow: `POST /api/studio/courses/:id/lectures/upload/init` → browser `PUT` each presigned part → `POST …/upload/complete` → worker encodes HLS.
+
 ---
 
 ## 5. Custom domain (recommended before 5k load)

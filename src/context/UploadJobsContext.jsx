@@ -28,8 +28,49 @@ const saveJobs = (jobs) => {
 
 const UploadJobsContext = createContext(null);
 
+const uploadFileToR2 = async (file, init, onProgress) => {
+  const { partSize, parts, uploadId, objectKey, lectureId, courseId } = init;
+  const completed = [];
+  let uploaded = 0;
+  for (const { partNumber, url } of parts) {
+    const start = (partNumber - 1) * partSize;
+    const end = Math.min(start + partSize, file.size);
+    const blob = file.slice(start, end);
+    const response = await fetch(url, { method: "PUT", body: blob });
+    if (!response.ok) {
+      throw new Error(
+        `Cloud part ${partNumber} failed (${response.status}). Check R2 CORS in docs.`,
+      );
+    }
+    const rawEtag = response.headers.get("ETag") || response.headers.get("etag");
+    if (!rawEtag) {
+      throw new Error(`Cloud part ${partNumber} returned no ETag`);
+    }
+    completed.push({
+      PartNumber: partNumber,
+      ETag: rawEtag.replace(/"/g, ""),
+    });
+    uploaded += blob.size;
+    onProgress(Math.round((uploaded / file.size) * 100));
+  }
+
+  const { data } = await axios.post(
+    `/api/studio/courses/${courseId}/lectures/upload/complete`,
+  {
+    lectureId,
+    uploadId,
+    objectKey,
+    parts: completed,
+  },
+  { withCredentials: true },
+  );
+  return data;
+};
+
 const mediaStatusLabel = (status) => {
   switch (status) {
+    case "uploading":
+      return "Registering cloud upload";
     case "pending":
       return "Queued for cloud processing";
     case "processing":
@@ -81,34 +122,66 @@ export const UploadJobsProvider = ({ children }) => {
       };
       persist((prev) => [job, ...prev]);
 
-      const form = new FormData();
-      form.append("file", file);
-      form.append("title", title || "Lecture");
-      form.append("originalFilename", file.name);
-      if (sectionId) form.append("sectionId", sectionId);
-
       try {
-        const { data } = await axios.post(
-          `/api/studio/courses/${courseId}/lectures`,
-          form,
-          {
-            withCredentials: true,
-            headers: { "Content-Type": "multipart/form-data" },
-            onUploadProgress: (event) => {
-              if (!event.total) return;
-              const percent = Math.round((event.loaded / event.total) * 100);
+        const initBody = {
+          title: title || "Lecture",
+          originalFilename: file.name,
+          sectionId,
+          fileSize: file.size,
+          contentType: file.type || "video/mp4",
+        };
+
+        const { data: initData } = await axios.post(
+          `/api/studio/courses/${courseId}/lectures/upload/init`,
+          initBody,
+          { withCredentials: true },
+        );
+
+        let data;
+        if (initData?.mode === "r2-multipart") {
+          updateJob(jobId, {
+            message: "Uploading to Cloudflare R2…",
+            lectureId: initData.lectureId,
+          });
+          data = await uploadFileToR2(
+            file,
+            { ...initData, courseId },
+            (percent) =>
               updateJob(jobId, {
                 uploadPercent: percent,
-                message: `Uploading… ${percent}%`,
-              });
+                message: `Uploading to cloud… ${percent}%`,
+              }),
+          );
+        } else {
+          const form = new FormData();
+          form.append("file", file);
+          form.append("title", title || "Lecture");
+          form.append("originalFilename", file.name);
+          if (sectionId) form.append("sectionId", sectionId);
+
+          const legacy = await axios.post(
+            `/api/studio/courses/${courseId}/lectures`,
+            form,
+            {
+              withCredentials: true,
+              headers: { "Content-Type": "multipart/form-data" },
+              onUploadProgress: (event) => {
+                if (!event.total) return;
+                const percent = Math.round((event.loaded / event.total) * 100);
+                updateJob(jobId, {
+                  uploadPercent: percent,
+                  message: `Uploading to server… ${percent}%`,
+                });
+              },
             },
-          },
-        );
+          );
+          data = legacy.data;
+        }
 
         updateJob(jobId, {
           phase: "processing",
           uploadPercent: 100,
-          lectureId: data.lectureId || null,
+          lectureId: data.lectureId || initData?.lectureId || null,
           mediaStatus: data.mediaStatus || "pending",
           message: data.processing || mediaStatusLabel(data.mediaStatus),
         });

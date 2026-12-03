@@ -2,8 +2,14 @@ import {
   HeadObjectCommand,
   GetObjectCommand,
   PutObjectCommand,
+  CreateMultipartUploadCommand,
+  UploadPartCommand,
+  CompleteMultipartUploadCommand,
+  AbortMultipartUploadCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
+import { createWriteStream } from "fs";
+import { pipeline } from "stream/promises";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { isObjectStorageEnabled } from "../config/features.js";
 import { storageConfig } from "../config/storage.js";
@@ -88,6 +94,75 @@ export const getSignedObjectUrl = async (key, expiresIn) => {
   });
   const ttl = expiresIn ?? config.signTtlSeconds;
   return getSignedUrl(getClient(), command, { expiresIn: ttl });
+};
+
+export const headObjectExists = async (key) => {
+  try {
+    await headObject(key);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const createMultipartUpload = async (key, contentType) => {
+  const config = storageConfig();
+  const result = await getClient().send(
+    new CreateMultipartUploadCommand({
+      Bucket: config.bucket,
+      Key: key,
+      ContentType: contentType || "video/mp4",
+    }),
+  );
+  if (!result.UploadId) {
+    throw new Error("Multipart upload could not start");
+  }
+  return result.UploadId;
+};
+
+export const getPresignedUploadPartUrl = async (
+  key,
+  uploadId,
+  partNumber,
+  expiresIn = 3600,
+) => {
+  const config = storageConfig();
+  const command = new UploadPartCommand({
+    Bucket: config.bucket,
+    Key: key,
+    UploadId: uploadId,
+    PartNumber: partNumber,
+  });
+  return getSignedUrl(getClient(), command, { expiresIn });
+};
+
+export const completeMultipartUpload = async (key, uploadId, parts) => {
+  const config = storageConfig();
+  const sorted = [...parts].sort((a, b) => a.PartNumber - b.PartNumber);
+  await getClient().send(
+    new CompleteMultipartUploadCommand({
+      Bucket: config.bucket,
+      Key: key,
+      UploadId: uploadId,
+      MultipartUpload: { Parts: sorted },
+    }),
+  );
+};
+
+export const abortMultipartUpload = async (key, uploadId) => {
+  const config = storageConfig();
+  await getClient().send(
+    new AbortMultipartUploadCommand({
+      Bucket: config.bucket,
+      Key: key,
+      UploadId: uploadId,
+    }),
+  );
+};
+
+export const downloadObjectToFile = async (key, destPath) => {
+  const stream = await getObjectStream(key);
+  await pipeline(stream, createWriteStream(destPath));
 };
 
 export const getCdnUrlForKey = (key) => {

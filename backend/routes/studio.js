@@ -12,6 +12,10 @@ import {
   patchStudioLecture,
   getStudioLectureStatus,
 } from "../controllers/studioLectureController.js";
+import {
+  initStudioDirectUpload,
+  completeStudioDirectUpload,
+} from "../services/studioDirectUpload.js";
 
 const router = Router();
 
@@ -20,6 +24,15 @@ router.use(isAuthenticated, isStaff);
 router.get("/courses", listStudioCourses);
 router.post("/courses", createStudioCourse);
 router.post("/courses/:courseId/sections", addStudioSection);
+router.post(
+  "/courses/:courseId/lectures/upload/init",
+  initStudioDirectUpload,
+);
+router.post(
+  "/courses/:courseId/lectures/upload/complete",
+  completeStudioDirectUpload,
+);
+
 router.post(
   "/courses/:courseId/lectures",
   prepareLectureUpload,

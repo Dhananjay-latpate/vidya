@@ -130,10 +130,10 @@ const CourseStudio = () => {
       )}
       <div className="settings-title">Teaching — Add courses</div>
       <p className="teaching-hint">
-        Create courses here and upload video files. After you pick a video, a
-        progress bar appears at the bottom of the app — you do not need to stay
-        on this screen while the file uploads or encodes. Students see published
-        lectures in the library automatically.
+        Create courses here and upload video files. New uploads go to
+        Cloudflare R2 when configured — the bottom panel shows cloud upload %,
+        then encoding. You can leave Teaching while that runs. Students see
+        published lectures automatically once processing finishes.
         {mediaRoot ? (
           <>
             {" "}
