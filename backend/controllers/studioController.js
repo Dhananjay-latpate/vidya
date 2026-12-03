@@ -7,6 +7,7 @@ import {
   syncCourseDirectory,
 } from "./courseController.js";
 import { optimizeVideoForStreaming } from "../utils/streamPrepare.js";
+import { markLecturePendingUpload } from "../services/mediaPipeline.js";
 
 const pad2 = (n) => String(n).padStart(2, "0");
 
@@ -204,6 +205,7 @@ const finalizeLectureUpload = async (req, res) => {
     );
 
     const savedPath = path.join(req.lectureUploadDir, req.file.filename);
+    await markLecturePendingUpload(savedPath);
     setImmediate(() => {
       optimizeVideoForStreaming(savedPath)
         .then(() =>

@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "start": "node index.js",
-    "dev": "nodemon index.js"
+    "dev": "nodemon index.js",
+    "worker:media": "node scripts/media-worker.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1184.0",

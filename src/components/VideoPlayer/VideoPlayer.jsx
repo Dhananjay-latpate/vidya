@@ -377,7 +377,8 @@ const detectNativeHls = () => {
 const nativeHlsSupported = detectNativeHls();
 
 const isHlsSource = (src) =>
-  typeof src === "string" && src.includes("/api/course/hls/");
+  typeof src === "string" &&
+  (src.includes("/api/course/hls/") || src.includes(".m3u8"));
 
 const isPresetProfile = (profile) =>
   profile.kind === "transcode" && !profile.isOriginal;
@@ -643,6 +644,36 @@ const VideoPlayer = ({
 
     const loadQualities = async () => {
       try {
+        const grantResponse = await axios.post(
+          "/api/course/playback/grant",
+          { lectureId: LectureId },
+          { withCredentials: true },
+        );
+        if (cancelled) return;
+
+        const grant = grantResponse.data;
+        if (grant?.mode === "hls-cdn" || grant?.mode === "hls-signed") {
+          const resumeAt =
+            initialVideoProgress > 0 ? initialVideoProgress : 0;
+          videoSrcRef.current = grant.manifestUrl;
+          qualitiesRef.current = Array.isArray(grant.qualities)
+            ? grant.qualities
+            : [];
+          setState((prev) => ({
+            ...prev,
+            qualities: qualitiesRef.current,
+            quality: "cdn",
+            resolvedQuality: "cdn",
+            videoSrc: grant.manifestUrl,
+            startOffset: 0,
+            currentTime: resumeAt,
+          }));
+          if (resumeAt > 0) {
+            pendingSeekRef.current = resumeAt;
+          }
+          return;
+        }
+
         const response = await axios.get(`/api/course/qualities/${LectureId}`, {
           withCredentials: true,
         });
