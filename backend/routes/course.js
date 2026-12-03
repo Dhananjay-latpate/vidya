@@ -28,6 +28,7 @@ import {
   sendHlsPlaylist,
   sendHlsSegment,
 } from "../utils/hlsSession.js";
+import { getStreamingAdvice } from "../utils/streamPrepare.js";
 const router = Router();
 const videoQualityPattern = /^(direct|auto|original|\d{3,4}p)$/;
 const convertSRTToWebVTT = (srtContent) => {
@@ -312,6 +313,11 @@ router.get(
         return res.status(415).send("Unsupported video format");
       }
 
+      const streaming = await getStreamingAdvice(
+        quality.metadata,
+        quality.profiles,
+      );
+
       res.setHeader("Cache-Control", "no-store");
       res.json({
         profiles: quality.profiles,
@@ -323,6 +329,7 @@ router.get(
           codec: quality.metadata.videoCodec,
           bitrate: quality.metadata.videoBitrate,
         },
+        streaming,
       });
     } catch (error) {
       console.error("Error resolving video qualities:", error);
@@ -357,11 +364,25 @@ const openSessionForLecture = async (req, res) => {
     return null;
   }
 
+  const streaming = await getStreamingAdvice(
+    quality.metadata,
+    quality.profiles,
+  );
+
   const requestedProfile = String(req.query.profile || "auto");
-  const profile =
+  let profile =
     requestedProfile === "auto"
-      ? resolveAutoProfile(quality.profiles)
+      ? resolveProfile(quality.profiles, streaming.autoProfileId) ||
+        resolveAutoProfile(quality.profiles)
       : resolveProfile(quality.profiles, requestedProfile);
+
+  if (
+    requestedProfile === "auto" &&
+    streaming.preferDirect &&
+    resolveProfile(quality.profiles, "direct")
+  ) {
+    profile = resolveProfile(quality.profiles, "direct");
+  }
 
   if (!profile) {
     res.status(400).json({ message: "Invalid quality profile" });
@@ -373,14 +394,32 @@ const openSessionForLecture = async (req, res) => {
     return null;
   }
 
-  return openHlsSession({
-    lectureId: lecture.id,
-    lecturePath: lecture.path,
-    profile,
-    metadata: quality.metadata,
-    start: req.query.start,
-    viewer: req.query.viewer,
-  });
+  try {
+    return await openHlsSession({
+      lectureId: lecture.id,
+      lecturePath: lecture.path,
+      profile,
+      metadata: quality.metadata,
+      start: req.query.start,
+      viewer: req.query.viewer,
+    });
+  } catch (error) {
+    if (
+      !res.headersSent &&
+      (error.code === "HLS_NO_SPACE" ||
+        error.code === "HLS_BUSY" ||
+        error.code === "HLS_TIMEOUT" ||
+        error.code === "HLS_TRANSCODE_FAILED")
+    ) {
+      console.warn(
+        `[hls] falling back to direct stream for lecture ${lecture.id}:`,
+        error.message,
+      );
+      streamVideoFile(req, res, lecture.path);
+      return null;
+    }
+    throw error;
+  }
 };
 
 router.get(

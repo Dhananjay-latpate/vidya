@@ -408,12 +408,23 @@ const estimateBandwidth = () => {
   return downlink * 1000 * 1000;
 };
 
-const pickAutoProfile = (profiles) => {
+const pickAutoProfile = (profiles, streamingAdvice) => {
+  if (streamingAdvice?.preferDirect) {
+    const direct = profiles.find((profile) => profile.kind === "direct");
+    if (direct) return direct;
+  }
+  if (streamingAdvice?.autoProfileId) {
+    const suggested = profiles.find(
+      (profile) => profile.id === streamingAdvice.autoProfileId
+    );
+    if (suggested) return suggested;
+  }
+
   const presets = profiles.filter(isPresetProfile);
   if (!presets.length) {
     return (
-      profiles.find((profile) => profile.kind === "transcode") ||
       profiles.find((profile) => profile.kind === "direct") ||
+      profiles.find((profile) => profile.kind === "transcode") ||
       null
     );
   }
@@ -426,17 +437,25 @@ const pickAutoProfile = (profiles) => {
     return affordable || presets[presets.length - 1];
   }
 
-  return presets.find((profile) => profile.id === "720p") || presets[0];
+  return (
+    presets.find((profile) => profile.id === "480p") ||
+    presets.find((profile) => profile.height <= 480) ||
+    presets[0]
+  );
 };
 
-const resolveConcreteProfile = (requestedQuality, profiles, forcedId) => {
+const resolveConcreteProfile = (
+  requestedQuality,
+  profiles,
+  { forcedId, streamingAdvice } = {}
+) => {
   if (forcedId) {
     const forced = profiles.find((profile) => profile.id === forcedId);
     if (forced) return forced;
   }
 
   if (requestedQuality === "auto") {
-    return pickAutoProfile(profiles);
+    return pickAutoProfile(profiles, streamingAdvice);
   }
 
   return (
@@ -483,6 +502,7 @@ const VideoPlayer = ({
       : `viewer-${Math.random().toString(36).slice(2)}`
   );
   const hlsFallbackRef = useRef(false);
+  const streamingAdviceRef = useRef(null);
   const seekThreshold = 1;
 
   const [state, setState] = useState({
@@ -548,11 +568,10 @@ const VideoPlayer = ({
       const profiles = qualitiesRef.current;
       if (!profiles.length) return;
 
-      const resolved = resolveConcreteProfile(
-        requestedQuality,
-        profiles,
-        options.concreteId
-      );
+      const resolved = resolveConcreteProfile(requestedQuality, profiles, {
+        forcedId: options.concreteId,
+        streamingAdvice: streamingAdviceRef.current,
+      });
       if (!resolved) return;
 
       const duration = sourceDurationRef.current || videoDuration || 0;
@@ -632,10 +651,10 @@ const VideoPlayer = ({
         const profiles = response.data.profiles || [];
         const duration =
           Number(response.data.source?.duration) || videoDuration || 0;
+        streamingAdviceRef.current = response.data.streaming || null;
         qualitiesRef.current = profiles;
         sourceDurationRef.current = duration;
 
-        const preference = resolvePreference(defvideo, profiles);
         setState((prev) => ({
           ...prev,
           qualities: profiles,
@@ -647,7 +666,13 @@ const VideoPlayer = ({
           initialVideoProgress > 0 && initialVideoProgress < duration - 1
             ? initialVideoProgress
             : 0;
-        applyStream(preference, resumeAt, { persist: false });
+        const preference = resolvePreference(defvideo, profiles);
+        const useDirect =
+          preference === "auto" && streamingAdviceRef.current?.preferDirect;
+        applyStream(preference, resumeAt, {
+          persist: false,
+          concreteId: useDirect ? "direct" : undefined,
+        });
       } catch (error) {
         if (cancelled) return;
         console.error("Failed to load video qualities:", error);
@@ -1254,16 +1279,16 @@ const VideoPlayer = ({
     const handleError = () => {
       const currentSrc = videoSrcRef.current;
       if (hlsFallbackRef.current || !isHlsSource(currentSrc)) return;
-      if (video.error?.code !== 4) return;
 
       hlsFallbackRef.current = true;
-      console.warn(
-        "HLS playback is not supported by this browser; falling back to the fMP4 stream"
-      );
-
       const absolute = sourceOffsetRef.current + (video.currentTime || 0);
+      console.warn(
+        "HLS playback failed; falling back to direct MP4 stream",
+        video.error,
+      );
       applyStream(stateRef.current?.quality || "auto", absolute, {
         shouldPlay: true,
+        concreteId: "direct",
       });
     };
 
