@@ -53,7 +53,7 @@ Optional:
 
 | Variable | Purpose |
 | --- | --- |
-| `STORAGE_CDN_BASE_URL` | Custom domain for cached delivery (not `r2.dev` for private content) |
+| `STORAGE_CDN_BASE_URL` | Optional: `https://pub-….r2.dev` (public bucket) or custom CDN domain. If unset, HLS plays via `/api/course/playback/hls/…` (works with **private** R2). |
 | `MEDIA_WORKER_INTERVAL_MS` | Worker poll interval (default `30000`) |
 | `MEDIA_WORKER_INLINE` | `true` on the main `vidya` service to process `pending` lectures in-process (no second service) |
 
@@ -99,6 +99,10 @@ curl -b cookies.txt https://<your-app>/api/admin/storage/health
 
 1. R2 → `vidya-lectures` → **Custom Domains** → e.g. `video.yourdomain.com`.
 2. Cloudflare **Cache Rules**: long TTL on `*.ts`; shorter or signed flow on `*.m3u8`.
-3. Set `STORAGE_CDN_BASE_URL=https://video.yourdomain.com` on Railway.
+3. Set `STORAGE_CDN_BASE_URL=https://video.yourdomain.com` on Railway (optional — private buckets can play without CDN using the API HLS gateway).
+
+**Private bucket (recommended):** leave `STORAGE_CDN_BASE_URL` empty. The player uses `POST /api/course/playback/grant` → `mode: hls-api` → manifests/segments under `/api/course/playback/hls/:lectureId/…`.
+
+**Public `r2.dev` (quick test only):** set `STORAGE_CDN_BASE_URL` to your bucket’s public hostname; grant returns `mode: hls-cdn`.
 
 See [production-scaling-cost.md](./production-scaling-cost.md) and [load-testing-5k.md](./load-testing-5k.md).
