@@ -18,7 +18,7 @@ const SWEEP_INTERVAL_MS = 5_000;
 const FIRST_SEGMENT_TIMEOUT_MS = 25_000;
 const SEGMENT_WAIT_MS = 2_000;
 const MAX_ACTIVE_SESSIONS = 3;
-const MIN_FREE_BYTES = 512 * 1024 * 1024;
+const MIN_FREE_BYTES = 96 * 1024 * 1024;
 const PLAYLIST_READ_RETRIES = 4;
 const AUDIO_BITRATE = 128000;
 const SEGMENT_PATTERN = /^seg\d{5}\.ts$/;
@@ -108,7 +108,14 @@ const estimateSessionBytes = (profile, metadata, start) => {
     duration > 0 ? Math.max(0, duration - (Number(start) || 0)) : 0;
   const bitrate =
     (Number(profile.bitrate) || 0) + (metadata.hasAudio ? AUDIO_BITRATE : 0);
-  return Math.ceil((bitrate / 8) * remaining * 1.2) + 32 * 1024 * 1024;
+  let bytes =
+    Math.ceil((bitrate / 8) * remaining * 1.2) + 32 * 1024 * 1024;
+  if (duration > 0 && duration <= 120) {
+    bytes = Math.min(bytes, 64 * 1024 * 1024);
+  } else if (duration > 0 && duration <= 600) {
+    bytes = Math.min(bytes, 120 * 1024 * 1024);
+  }
+  return bytes;
 };
 
 const assertFreeSpace = async (bytes) => {

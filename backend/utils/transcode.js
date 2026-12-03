@@ -280,8 +280,9 @@ export const resolveAutoProfile = (profiles, bandwidthBps = 0) => {
   }
 
   return (
+    candidates.find((profile) => profile.id === "480p") ||
+    candidates.find((profile) => profile.height <= 480) ||
     candidates.find((profile) => profile.id === "720p") ||
-    candidates.find((profile) => profile.height <= 720) ||
     candidates[0]
   );
 };

@@ -70,6 +70,8 @@ VIDYA is a self-hosted media server built specifically for video lectures and ed
 
 **Mobile client:** [dextify-org/vidya-app](https://github.com/dextify-org/vidya-app) — point it at your Railway HTTPS URL.
 
+**Streaming on small Railway volumes:** attach at least a **5 GB** volume at `/data` if you rely on on-the-fly HLS transcode. For the default path, VIDYA prefers **direct MP4** (range requests) on constrained disks and optimizes uploads for mobile (`faststart`, H.264/AAC).
+
 ```bash
 # CLI deploy (from repo root, after `railway login`)
 railway up -y

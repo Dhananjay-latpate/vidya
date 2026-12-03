@@ -6,6 +6,7 @@ import {
   normalizePath,
   syncCourseDirectory,
 } from "./courseController.js";
+import { optimizeVideoForStreaming } from "../utils/streamPrepare.js";
 
 const pad2 = (n) => String(n).padStart(2, "0");
 
@@ -195,10 +196,21 @@ const finalizeLectureUpload = async (req, res) => {
       folder.id,
     );
 
+    const savedPath = path.join(req.lectureUploadDir, req.file.filename);
+    setImmediate(() => {
+      optimizeVideoForStreaming(savedPath)
+        .then(() =>
+          syncCourseDirectory(req.studioCourse.directory, folder.id),
+        )
+        .catch((err) => console.error("[studio] stream prepare failed:", err));
+    });
+
     res.status(201).json({
       message: "Lecture uploaded",
       file: req.file.filename,
       course: synced,
+      processing:
+        "Video is being prepared for mobile streaming (faststart / H.264). Playback may improve in a minute.",
     });
   } catch (error) {
     console.error(error);
