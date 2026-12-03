@@ -11,19 +11,45 @@ import axios from "../api/axiosInstance";
 
 const STORAGE_KEY = "vidya-upload-jobs";
 
+const normalizeStoredJobs = (jobs) =>
+  jobs.map((job) => {
+    if (job.phase !== "uploading") return job;
+    if (job.lectureId) {
+      return {
+        ...job,
+        phase: "processing",
+        message: "Checking upload status after refresh…",
+      };
+    }
+    return {
+      ...job,
+      phase: "failed",
+      message: "Upload was interrupted — select the video again",
+    };
+  });
+
 const loadJobs = () => {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
+    let raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      const legacy = sessionStorage.getItem(STORAGE_KEY);
+      if (legacy) {
+        localStorage.setItem(STORAGE_KEY, legacy);
+        sessionStorage.removeItem(STORAGE_KEY);
+        raw = legacy;
+      }
+    }
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    const list = Array.isArray(parsed) ? parsed : [];
+    return normalizeStoredJobs(list);
   } catch {
     return [];
   }
 };
 
 const saveJobs = (jobs) => {
-  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(jobs));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(jobs));
 };
 
 const UploadJobsContext = createContext(null);
@@ -200,13 +226,12 @@ export const UploadJobsProvider = ({ children }) => {
   );
 
   const pollProcessing = useCallback(async () => {
-    const active = jobs.filter(
-      (job) =>
-        job.phase === "processing" &&
-        job.lectureId &&
-        job.mediaStatus !== "ready" &&
-        job.mediaStatus !== "failed",
-    );
+    const active = jobs.filter((job) => {
+      if (!job.lectureId) return false;
+      if (job.phase === "uploading") return true;
+      if (job.phase !== "processing") return false;
+      return job.mediaStatus !== "ready" && job.mediaStatus !== "failed";
+    });
     if (!active.length) return;
 
     await Promise.all(
@@ -223,6 +248,12 @@ export const UploadJobsProvider = ({ children }) => {
               mediaStatus,
               message: "Ready for students",
             });
+          } else if (mediaStatus === "uploading") {
+            updateJob(job.id, {
+              phase: "uploading",
+              mediaStatus,
+              message: "Cloud upload still in progress on another device",
+            });
           } else if (mediaStatus === "failed") {
             updateJob(job.id, {
               phase: "failed",
@@ -231,6 +262,7 @@ export const UploadJobsProvider = ({ children }) => {
             });
           } else {
             updateJob(job.id, {
+              phase: "processing",
               mediaStatus,
               message: mediaStatusLabel(mediaStatus),
             });

@@ -10,6 +10,43 @@ const roleLabel = (role) => {
   return "Student";
 };
 
+const mediaBadgeClass = (status) => {
+  switch (status) {
+    case "ready":
+      return "teaching-badge teaching-badge--ready";
+    case "processing":
+      return "teaching-badge teaching-badge--processing";
+    case "pending":
+      return "teaching-badge teaching-badge--pending";
+    case "uploading":
+      return "teaching-badge teaching-badge--uploading";
+    case "failed":
+      return "teaching-badge teaching-badge--failed";
+    default:
+      return "teaching-badge";
+  }
+};
+
+const mediaBadgeLabel = (status) => {
+  switch (status) {
+    case "ready":
+      return "Ready";
+    case "processing":
+      return "Encoding";
+    case "pending":
+      return "Queued";
+    case "uploading":
+      return "Uploading";
+    case "failed":
+      return "Failed";
+    default:
+      return status || "Local";
+  }
+};
+
+const canRetryMedia = (status) =>
+  status === "failed" || status === "pending";
+
 const CourseStudio = () => {
   const [courses, setCourses] = useState([]);
   const [mediaRoot, setMediaRoot] = useState("");
@@ -45,6 +82,48 @@ const CourseStudio = () => {
   useEffect(() => {
     refreshCourses();
   }, []);
+
+  useEffect(() => {
+    const jobsBusy = jobs.some(
+      (job) => job.phase === "uploading" || job.phase === "processing",
+    );
+    const catalogBusy = courses.some((course) =>
+      course.sections?.some((section) =>
+        section.lectures?.some((lecture) =>
+          ["uploading", "pending", "processing", "failed"].includes(
+            lecture.mediaStatus,
+          ),
+        ),
+      ),
+    );
+    if (!jobsBusy && !catalogBusy) return undefined;
+    const timer = setInterval(() => {
+      refreshCourses();
+    }, 12000);
+    return () => clearInterval(timer);
+  }, [jobs, courses]);
+
+  const retryProcessing = async (lectureId, name) => {
+    try {
+      await axios.patch(
+        `/api/studio/lectures/${lectureId}`,
+        { mediaStatus: "pending" },
+        { withCredentials: true },
+      );
+      setToastType("success");
+      setToastMessage(
+        `Re-queued encoding for “${name || "lecture"}” — watch Upload progress`,
+      );
+      setShowToast(true);
+      await refreshCourses();
+    } catch (error) {
+      setToastType("error");
+      setToastMessage(
+        error.response?.data?.message || "Could not retry processing",
+      );
+      setShowToast(true);
+    }
+  };
 
   const createCourse = async () => {
     if (!courseTitle.trim()) {
@@ -238,6 +317,52 @@ const CourseStudio = () => {
                   }}
                 />
               </label>
+
+              {course.sections?.some((section) => section.lectures?.length) ? (
+                <div className="teaching-lecture-list">
+                  <div className="teaching-lecture-list-title">Lectures</div>
+                  {course.sections.map((section) =>
+                    (section.lectures || []).map((lecture) => (
+                      <div key={lecture.id} className="teaching-lecture-row">
+                        <div className="teaching-lecture-row-main">
+                          <span className="teaching-lecture-name">
+                            {section.cleanedName || section.originalName}:{" "}
+                            {lecture.cleanedName || lecture.originalName}
+                          </span>
+                          <span className={mediaBadgeClass(lecture.mediaStatus)}>
+                            {mediaBadgeLabel(lecture.mediaStatus)}
+                          </span>
+                          {lecture.publishStatus === "draft" ? (
+                            <span className="teaching-badge teaching-badge--draft">
+                              Draft
+                            </span>
+                          ) : null}
+                        </div>
+                        {lecture.processingError ? (
+                          <p className="teaching-lecture-error">
+                            {lecture.processingError}
+                          </p>
+                        ) : null}
+                        {canRetryMedia(lecture.mediaStatus) ? (
+                          <motion.button
+                            type="button"
+                            className="teaching-retry-btn"
+                            whileTap={{ scale: 0.97 }}
+                            onClick={() =>
+                              retryProcessing(
+                                lecture.id,
+                                lecture.cleanedName,
+                              )
+                            }
+                          >
+                            Retry encoding
+                          </motion.button>
+                        ) : null}
+                      </div>
+                    )),
+                  )}
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>
