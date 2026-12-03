@@ -31,6 +31,7 @@ import {
 import { getStreamingAdvice } from "../utils/streamPrepare.js";
 import {
   assertCanViewCourse,
+  canPlayLecture,
   filterLecturesForUser,
   listVisibleCoursesWhere,
 } from "../services/entitlement.js";
