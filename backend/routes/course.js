@@ -167,6 +167,46 @@ const findVideoLecture = async (lectureId) => {
   return lecture;
 };
 
+router.get(
+  /^\/playback\/hls\/([^/]+)\/(.*)$/,
+  isAuthenticated,
+  async (req, res) => {
+    const lectureId = req.params[0];
+    const relativePath = req.params[1] || "master.m3u8";
+    try {
+      const { lecture } = await canPlayLecture(req.user, lectureId);
+      if (!lecture.hlsManifestKey || lecture.mediaStatus !== "ready") {
+        return res.status(404).json({ message: "Cloud HLS not ready" });
+      }
+
+      const {
+        fetchHlsPlaylist,
+        rewriteHlsPlaylist,
+        streamHlsSegment,
+      } = await import("../services/r2HlsPlayback.js");
+
+      if (relativePath.endsWith(".m3u8")) {
+        const raw = await fetchHlsPlaylist(lectureId, relativePath);
+        const body = rewriteHlsPlaylist(raw, lectureId, relativePath);
+        res.setHeader("Content-Type", "application/vnd.apple.mpegurl");
+        res.setHeader("Cache-Control", "private, no-cache");
+        return res.send(body);
+      }
+
+      const stream = await streamHlsSegment(lectureId, relativePath);
+      res.setHeader("Content-Type", "video/mp2t");
+      res.setHeader("Cache-Control", "private, max-age=3600");
+      stream.pipe(res);
+    } catch (error) {
+      const status = error.status || 500;
+      if (status >= 500) console.error("[r2-hls]", error);
+      res
+        .status(status)
+        .json({ message: error.message || "Playback failed" });
+    }
+  },
+);
+
 router.post("/playback/grant", isAuthenticated, async (req, res) => {
   try {
     const lectureId = req.body?.lectureId;

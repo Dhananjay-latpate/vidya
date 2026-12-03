@@ -812,8 +812,12 @@ const register = async (req, res) => {
 
 const addCourseFolder = async (req, res) => {
   try {
+    const folderList = Array.isArray(req.body.folders) ? req.body.folders : [];
+    if (!folderList.length) {
+      return res.status(400).json({ message: "folders array is required" });
+    }
     const folders = await Promise.all(
-      req.body.folders.map(async (folder) => {
+      folderList.map(async (folder) => {
         const stats = await fsp.stat(folder);
         return {
           directory: normalizePath(folder),

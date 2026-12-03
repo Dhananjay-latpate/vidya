@@ -378,7 +378,9 @@ const nativeHlsSupported = detectNativeHls();
 
 const isHlsSource = (src) =>
   typeof src === "string" &&
-  (src.includes("/api/course/hls/") || src.includes(".m3u8"));
+  (src.includes("/api/course/hls/") ||
+    src.includes("/api/course/playback/hls/") ||
+    src.includes(".m3u8"));
 
 const isPresetProfile = (profile) =>
   profile.kind === "transcode" && !profile.isOriginal;
@@ -652,7 +654,11 @@ const VideoPlayer = ({
         if (cancelled) return;
 
         const grant = grantResponse.data;
-        if (grant?.mode === "hls-cdn" || grant?.mode === "hls-signed") {
+        if (
+          grant?.mode === "hls-cdn" ||
+          grant?.mode === "hls-signed" ||
+          grant?.mode === "hls-api"
+        ) {
           const resumeAt =
             initialVideoProgress > 0 ? initialVideoProgress : 0;
           videoSrcRef.current = grant.manifestUrl;

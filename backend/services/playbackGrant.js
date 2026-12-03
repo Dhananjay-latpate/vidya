@@ -1,7 +1,8 @@
 import { isObjectStorageEnabled } from "../config/features.js";
 import { storageConfig } from "../config/storage.js";
-import { getSignedObjectUrl, getCdnUrlForKey } from "../utils/objectStorage.js";
+import { getCdnUrlForKey } from "../utils/objectStorage.js";
 import { canPlayLecture } from "./entitlement.js";
+import { hlsPlaybackUrl } from "./r2HlsPlayback.js";
 
 export const issuePlaybackGrant = async (user, lectureId) => {
   const { lecture } = await canPlayLecture(user, lectureId);
@@ -15,12 +16,22 @@ export const issuePlaybackGrant = async (user, lectureId) => {
     lecture.hlsManifestKey &&
     lecture.mediaStatus === "ready"
   ) {
-    const manifestUrl = await getSignedObjectUrl(lecture.hlsManifestKey);
-    const cdnBase = getCdnUrlForKey(lecture.hlsManifestKey);
+    const cdnUrl = getCdnUrlForKey(lecture.hlsManifestKey);
+    if (cdnUrl) {
+      return {
+        mode: "hls-cdn",
+        manifestUrl: cdnUrl,
+        expiresAt,
+        qualities: lecture.qualityMetadata || null,
+        lectureId: lecture.id,
+      };
+    }
 
+    // Private R2: single presigned URLs break HLS child playlists/segments.
+    // Route playback through the API so every .m3u8/.ts stays authenticated.
     return {
-      mode: cdnBase ? "hls-cdn" : "hls-signed",
-      manifestUrl: cdnBase || manifestUrl,
+      mode: "hls-api",
+      manifestUrl: hlsPlaybackUrl(lecture.id, "master.m3u8"),
       expiresAt,
       qualities: lecture.qualityMetadata || null,
       lectureId: lecture.id,

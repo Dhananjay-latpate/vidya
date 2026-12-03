@@ -18,6 +18,7 @@ const getClient = () => {
     const config = storageConfig();
     const forcePathStyle =
       config.endpoint.includes("storageapi.dev") ||
+      config.endpoint.includes("r2.cloudflarestorage.com") ||
       String(process.env.STORAGE_FORCE_PATH_STYLE || "").toLowerCase() ===
         "true";
     client = new S3Client({
@@ -51,6 +52,32 @@ export const putObject = async (key, body, contentType) => {
     ContentType: contentType,
   });
   return getClient().send(command);
+};
+
+export const getObjectBody = async (key) => {
+  const config = storageConfig();
+  const command = new GetObjectCommand({
+    Bucket: config.bucket,
+    Key: key,
+  });
+  const response = await getClient().send(command);
+  if (!response.Body) {
+    throw new Error("Empty object body");
+  }
+  return response.Body.transformToString();
+};
+
+export const getObjectStream = async (key) => {
+  const config = storageConfig();
+  const command = new GetObjectCommand({
+    Bucket: config.bucket,
+    Key: key,
+  });
+  const response = await getClient().send(command);
+  if (!response.Body) {
+    throw new Error("Empty object body");
+  }
+  return response.Body;
 };
 
 export const getSignedObjectUrl = async (key, expiresIn) => {
