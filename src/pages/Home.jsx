@@ -10,6 +10,7 @@ import axios from "../api/axiosInstance.js";
 import { useEffect, useState, useRef } from "react";
 import ContinueWatching from "../components/Cards/ContinueWatching.jsx";
 import { ChevronRight } from "../assets/index.jsx";
+import { BRAND } from "../config/brand.js";
 
 const Home = ({ category }) => {
   const [homeData, setHomeData] = useState(null);
@@ -114,7 +115,7 @@ const Home = ({ category }) => {
   ];
   return (
     <>
-      <PreNav name={"VIDYA"} />
+      <PreNav name={BRAND.name} />
       <Navbar navItem={category} />
       {isLoading && <Loader />}
       {!isLoading && (
