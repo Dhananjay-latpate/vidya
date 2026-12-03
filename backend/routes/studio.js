@@ -14,6 +14,7 @@ import {
 } from "../controllers/studioLectureController.js";
 import {
   initStudioDirectUpload,
+  presignStudioUploadParts,
   completeStudioDirectUpload,
   cancelStudioDirectUpload,
 } from "../services/studioDirectUpload.js";
@@ -32,6 +33,10 @@ router.post("/courses/:courseId/sections", addStudioSection);
 router.post(
   "/courses/:courseId/lectures/upload/init",
   initStudioDirectUpload,
+);
+router.post(
+  "/courses/:courseId/lectures/upload/parts",
+  presignStudioUploadParts,
 );
 router.post(
   "/courses/:courseId/lectures/upload/complete",

@@ -55,10 +55,19 @@ const saveJobs = (jobs) => {
 const UploadJobsContext = createContext(null);
 
 const uploadFileToR2 = async (file, init, onProgress, signal) => {
-  const { partSize, parts, uploadId, objectKey, lectureId, courseId } = init;
-  const completed = [];
-  let uploaded = 0;
-  for (const { partNumber, url } of parts) {
+  const {
+    partSize,
+    partCount,
+    parts: legacyParts,
+    presignBatchSize = 32,
+    uploadConcurrency = 4,
+    uploadId,
+    objectKey,
+    lectureId,
+    courseId,
+  } = init;
+
+  const presignAndUploadPart = async (partNumber, url) => {
     const start = (partNumber - 1) * partSize;
     const end = Math.min(start + partSize, file.size);
     const blob = file.slice(start, end);
@@ -68,27 +77,65 @@ const uploadFileToR2 = async (file, init, onProgress, signal) => {
         `Cloud part ${partNumber} failed (${response.status}). Check R2 CORS in docs.`,
       );
     }
-    const rawEtag = response.headers.get("ETag") || response.headers.get("etag");
-    if (!rawEtag) {
-      throw new Error(`Cloud part ${partNumber} returned no ETag`);
-    }
-    completed.push({
-      PartNumber: partNumber,
-      ETag: rawEtag.replace(/"/g, ""),
-    });
-    uploaded += blob.size;
+    return blob.size;
+  };
+
+  let uploaded = 0;
+  const report = (delta) => {
+    uploaded += delta;
     onProgress(Math.round((uploaded / file.size) * 100));
+  };
+
+  if (Array.isArray(legacyParts) && legacyParts.length > 0) {
+    for (const { partNumber, url } of legacyParts) {
+      const delta = await presignAndUploadPart(partNumber, url);
+      report(delta);
+    }
+  } else {
+    const batchSize = Math.max(1, presignBatchSize);
+    const concurrency = Math.max(1, uploadConcurrency);
+    const partNumbers = Array.from({ length: partCount }, (_, i) => i + 1);
+    const urlByPart = new Map();
+
+    for (let offset = 0; offset < partNumbers.length; offset += batchSize) {
+      const batch = partNumbers.slice(offset, offset + batchSize);
+      const { data } = await axios.post(
+        `/api/studio/courses/${courseId}/lectures/upload/parts`,
+        { lectureId, uploadId, objectKey, partNumbers: batch },
+        { withCredentials: true, signal },
+      );
+      for (const row of data.parts || []) {
+        urlByPart.set(row.partNumber, row.url);
+      }
+    }
+
+    let nextIndex = 0;
+    const worker = async () => {
+      while (nextIndex < partNumbers.length) {
+        const partNumber = partNumbers[nextIndex];
+        nextIndex += 1;
+        const url = urlByPart.get(partNumber);
+        if (!url) {
+          throw new Error(`Missing presigned URL for part ${partNumber}`);
+        }
+        const delta = await presignAndUploadPart(partNumber, url);
+        report(delta);
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(concurrency, partCount) }, () => worker()),
+    );
   }
 
   const { data } = await axios.post(
     `/api/studio/courses/${courseId}/lectures/upload/complete`,
-  {
-    lectureId,
-    uploadId,
-    objectKey,
-    parts: completed,
-  },
-  { withCredentials: true },
+    {
+      lectureId,
+      uploadId,
+      objectKey,
+      expectedPartCount: partCount || legacyParts?.length,
+    },
+    { withCredentials: true, signal },
   );
   return data;
 };

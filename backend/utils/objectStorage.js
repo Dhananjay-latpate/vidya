@@ -6,6 +6,7 @@ import {
   UploadPartCommand,
   CompleteMultipartUploadCommand,
   AbortMultipartUploadCommand,
+  ListPartsCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
 import { createWriteStream } from "fs";
@@ -134,6 +135,33 @@ export const getPresignedUploadPartUrl = async (
     PartNumber: partNumber,
   });
   return getSignedUrl(getClient(), command, { expiresIn });
+};
+
+export const listMultipartUploadParts = async (key, uploadId) => {
+  const config = storageConfig();
+  const collected = [];
+  let partNumberMarker;
+  for (let page = 0; page < 50; page += 1) {
+    const result = await getClient().send(
+      new ListPartsCommand({
+        Bucket: config.bucket,
+        Key: key,
+        UploadId: uploadId,
+        PartNumberMarker: partNumberMarker,
+      }),
+    );
+    for (const part of result.Parts || []) {
+      if (part.PartNumber == null || !part.ETag) continue;
+      collected.push({
+        PartNumber: part.PartNumber,
+        ETag: String(part.ETag).replace(/"/g, ""),
+      });
+    }
+    if (!result.IsTruncated) break;
+    partNumberMarker = result.NextPartNumberMarker;
+    if (partNumberMarker == null) break;
+  }
+  return collected.sort((a, b) => a.PartNumber - b.PartNumber);
 };
 
 export const completeMultipartUpload = async (key, uploadId, parts) => {
