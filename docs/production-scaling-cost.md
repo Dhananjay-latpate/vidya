@@ -10,8 +10,8 @@ It is a **planning and rollout guide**. See **§6.1 Implementation status** for 
 | --- | --- |
 | A — Object storage + studio upload | **Shipped** (R2 client, lecture fields, direct multipart upload in PR #11, legacy multer fallback) |
 | B — Upload-time HLS worker | **Shipped** (inline worker; `pending` → HLS on R2) |
-| C — CDN | **Partial** — private `hls-api` playback works; optional `STORAGE_CDN_BASE_URL` / custom domain not required yet |
-| D — PostgreSQL | **Not started** — still SQLite |
+| C — CDN | **Partial** — `hls-api` in production; custom domain guide in [cdn-custom-domain.md](./cdn-custom-domain.md) |
+| D — PostgreSQL | **Ready to enable** — `DATABASE_URL` + [postgres-railway.md](./postgres-railway.md); SQLite fallback when unset |
 | E — Legacy migration | **In progress** — Teaching “Migrate to cloud” + worker re-encode; optional `STORAGE_DELETE_LOCAL_MASTER` |
 
 5k load validation and full CDN cutover remain open (§7–8).
