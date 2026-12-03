@@ -15,6 +15,7 @@ import Enrollment from "./Enrollment.js";
 import Announcement from "./Announcement.js";
 import sequelize from "../config/database.js";
 import { Op } from "sequelize";
+import { dateOnOrAfterDaysAgo } from "../utils/queryHelpers.js";
 
 CourseFolder.hasMany(Course, { foreignKey: "CourseFolderId", as: "courses" });
 Course.belongsTo(CourseFolder, {
@@ -259,7 +260,7 @@ const TrackingSystem = {
       where: {
         UserId: userId,
         date: {
-          [Op.gte]: sequelize.literal("date('now', '-30 days')"),
+          [Op.gte]: dateOnOrAfterDaysAgo(30),
         },
       },
       order: [["date", "DESC"]],

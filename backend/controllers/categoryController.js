@@ -1,4 +1,5 @@
 import { Category, Course } from "../models/index.js";
+import { parseListLimit } from "../utils/queryHelpers.js";
 const createCategory = async (req, res) => {
   const { name } = req.body;
   try {
@@ -16,8 +17,9 @@ const allCategory = async (req, res) => {
     const { limit } = req.params;
     const options = {};
 
-    if (limit) {
-      options.limit = parseInt(limit, 10);
+    const parsedLimit = parseListLimit(limit);
+    if (parsedLimit != null) {
+      options.limit = parsedLimit;
     }
     const categories = await Category.findAll(options);
     res.status(200).json(categories);
