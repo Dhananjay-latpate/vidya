@@ -12,7 +12,7 @@ It is a **planning and rollout guide**. See **§6.1 Implementation status** for 
 | B — Upload-time HLS worker | **Shipped** (inline worker; `pending` → HLS on R2) |
 | C — CDN | **Partial** — `hls-api` in production; custom domain guide in [cdn-custom-domain.md](./cdn-custom-domain.md) |
 | D — PostgreSQL | **Ready to enable** — `DATABASE_URL` + [postgres-railway.md](./postgres-railway.md); SQLite fallback when unset |
-| E — Legacy migration | **In progress** — Teaching “Migrate to cloud” + worker re-encode; optional `STORAGE_DELETE_LOCAL_MASTER` |
+| E — Legacy migration | **Shipped** — Teaching migrate + worker; optional `STORAGE_DELETE_LOCAL_MASTER` after verify ([post-migration-checklist.md](./post-migration-checklist.md)) |
 
 5k load validation and full CDN cutover remain open (§7–8).
 
