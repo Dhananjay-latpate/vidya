@@ -4,6 +4,8 @@
 export const BRAND = {
   name: "Eklavya Foundation",
   shortName: "Eklavya",
+  /** Compact header label on narrow viewports (matches native app title bar). */
+  navTitle: "Eklavya",
   tagline: "A Media Server for video lectures",
   welcomeDescription:
     "Inspired by Eklavya's dedication to learning, this platform helps your community organize educational video lectures—turning scattered folders into a private, structured knowledge archive.",

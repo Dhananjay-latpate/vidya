@@ -6,6 +6,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { UploadJobsProvider } from "./context/UploadJobsContext";
 import UploadProgressPanel from "./components/Settings/UploadProgressPanel";
 import "./style.css";
+import "./styles/mobile-app.css";
 import axios from "./api/axiosInstance.js";
 import { BrowserRouter as Router } from "react-router-dom";
 import { SkeletonLoader } from "./assets/index.jsx";
