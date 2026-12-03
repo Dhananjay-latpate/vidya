@@ -1,5 +1,9 @@
 import { isObjectStorageEnabled } from "../config/features.js";
 import { processPendingMediaJobs } from "./mediaPipeline.js";
+import {
+  isGpuBurstDispatchEnabled,
+  shouldRunLocalMediaEncoder,
+} from "./mediaEncodeDispatch.js";
 
 const defaultIntervalMs = Number(process.env.MEDIA_WORKER_INTERVAL_MS || 30_000);
 
@@ -15,6 +19,16 @@ export const startInlineMediaWorker = () => {
   }
   if (!isObjectStorageEnabled()) {
     console.log("[media-worker] inline worker skipped (storage not configured)");
+    return null;
+  }
+  if (isGpuBurstDispatchEnabled()) {
+    console.log(
+      "[media-worker] GPU burst dispatch enabled — encoding runs on ephemeral GPU (MEDIA_ENCODE_DISPATCH)",
+    );
+    return null;
+  }
+  if (!shouldRunLocalMediaEncoder()) {
+    console.log("[media-worker] local encoder disabled on this process");
     return null;
   }
   const intervalMs = defaultIntervalMs;
