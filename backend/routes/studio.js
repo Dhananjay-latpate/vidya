@@ -16,6 +16,10 @@ import {
   initStudioDirectUpload,
   completeStudioDirectUpload,
 } from "../services/studioDirectUpload.js";
+import {
+  migrateStudioLecture,
+  migrateStudioCourseLegacy,
+} from "../services/studioLegacyMigrate.js";
 
 const router = Router();
 
@@ -51,5 +55,7 @@ router.post(
 
 router.get("/lectures/:lectureId/status", getStudioLectureStatus);
 router.patch("/lectures/:lectureId", patchStudioLecture);
+router.post("/lectures/:lectureId/migrate", migrateStudioLecture);
+router.post("/courses/:courseId/migrate", migrateStudioCourseLegacy);
 
 export default router;

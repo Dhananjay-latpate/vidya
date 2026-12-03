@@ -115,6 +115,12 @@ Use your live VIDYA URL as the origin (e.g. from Railway → service → Public 
 
 API flow: `POST /api/studio/courses/:id/lectures/upload/init` → browser `PUT` each presigned part → `POST …/upload/complete` → worker encodes HLS.
 
+### Legacy lectures on Railway disk
+
+Older lectures (no `hlsManifestKey`) still use **legacy-api** playback. In **Teaching**, **Migrate to cloud** (per lecture or batch on the course) queues the same worker: upload master → HLS on R2.
+
+After cloud playback is verified, set `STORAGE_DELETE_LOCAL_MASTER=true` on Railway to remove local masters once HLS is ready (frees volume; catalog rows remain).
+
 ---
 
 ## 5. Custom domain (recommended before 5k load)

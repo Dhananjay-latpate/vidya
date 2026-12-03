@@ -9,6 +9,7 @@ import {
   downloadObjectToFile,
 } from "../utils/objectStorage.js";
 import { packageLectureHls } from "../utils/hlsPackager.js";
+import { maybeDeleteLocalMaster } from "./localMasterCleanup.js";
 
 const DEFAULT_LIMIT = 1;
 
@@ -104,6 +105,7 @@ export const processPendingMediaJobs = async (limit = DEFAULT_LIMIT) => {
         mediaStatus: "ready",
         processingError: null,
       });
+      await maybeDeleteLocalMaster(lecture);
       processed += 1;
     } catch (error) {
       console.error("[media] upload failed:", error);

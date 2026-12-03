@@ -47,6 +47,21 @@ const mediaBadgeLabel = (status) => {
 const canRetryMedia = (status) =>
   status === "failed" || status === "pending";
 
+const isLocalDiskLecture = (lecture) =>
+  !lecture?.hlsManifestKey &&
+  lecture?.mediaStatus !== "uploading" &&
+  lecture?.mediaStatus !== "pending" &&
+  lecture?.mediaStatus !== "processing";
+
+const countLocalDiskLectures = (course) =>
+  course.sections?.reduce(
+    (sum, section) =>
+      sum +
+      (section.lectures || []).filter((lecture) => isLocalDiskLecture(lecture))
+        .length,
+    0,
+  ) || 0;
+
 const CourseStudio = () => {
   const [courses, setCourses] = useState([]);
   const [mediaRoot, setMediaRoot] = useState("");
@@ -102,6 +117,51 @@ const CourseStudio = () => {
     }, 12000);
     return () => clearInterval(timer);
   }, [jobs, courses]);
+
+  const migrateLecture = async (lectureId, name) => {
+    try {
+      await axios.post(
+        `/api/studio/lectures/${lectureId}/migrate`,
+        {},
+        { withCredentials: true },
+      );
+      setToastType("success");
+      setToastMessage(
+        `Migrating “${name || "lecture"}” to cloud — worker will encode HLS`,
+      );
+      setShowToast(true);
+      await refreshCourses();
+    } catch (error) {
+      setToastType("error");
+      setToastMessage(
+        error.response?.data?.message || "Could not start migration",
+      );
+      setShowToast(true);
+    }
+  };
+
+  const migrateCourseLegacy = async (courseId, courseName) => {
+    try {
+      const { data } = await axios.post(
+        `/api/studio/courses/${courseId}/migrate`,
+        { limit: 10 },
+        { withCredentials: true },
+      );
+      setToastType(data.queued > 0 ? "success" : "error");
+      setToastMessage(
+        data.message ||
+          `Queued ${data.queued} lecture(s) in ${courseName || "course"}`,
+      );
+      setShowToast(true);
+      await refreshCourses();
+    } catch (error) {
+      setToastType("error");
+      setToastMessage(
+        error.response?.data?.message || "Batch migration failed",
+      );
+      setShowToast(true);
+    }
+  };
 
   const retryProcessing = async (lectureId, name) => {
     try {
@@ -271,6 +331,22 @@ const CourseStudio = () => {
               >
                 Add section
               </motion.button>
+              {countLocalDiskLectures(course) > 0 ? (
+                <motion.button
+                  type="button"
+                  className="teaching-retry-btn"
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() =>
+                    migrateCourseLegacy(
+                      course.id,
+                      course.cleanedName || course.originalName,
+                    )
+                  }
+                >
+                  Migrate {countLocalDiskLectures(course)} local lecture(s) to
+                  cloud
+                </motion.button>
+              ) : null}
               {course.sections?.length > 0 && (
                 <label className="teaching-section-label">
                   Section
@@ -337,11 +413,35 @@ const CourseStudio = () => {
                               Draft
                             </span>
                           ) : null}
+                          {isLocalDiskLecture(lecture) ? (
+                            <span className="teaching-badge teaching-badge--local">
+                              Local disk
+                            </span>
+                          ) : lecture.hlsManifestKey ? (
+                            <span className="teaching-badge teaching-badge--cloud">
+                              Cloud HLS
+                            </span>
+                          ) : null}
                         </div>
                         {lecture.processingError ? (
                           <p className="teaching-lecture-error">
                             {lecture.processingError}
                           </p>
+                        ) : null}
+                        {isLocalDiskLecture(lecture) ? (
+                          <motion.button
+                            type="button"
+                            className="teaching-retry-btn"
+                            whileTap={{ scale: 0.97 }}
+                            onClick={() =>
+                              migrateLecture(
+                                lecture.id,
+                                lecture.cleanedName,
+                              )
+                            }
+                          >
+                            Migrate to cloud
+                          </motion.button>
                         ) : null}
                         {canRetryMedia(lecture.mediaStatus) ? (
                           <motion.button

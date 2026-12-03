@@ -2,7 +2,19 @@
 
 This document summarizes the **read-only production audit** (December 2025), follow-on architecture decisions for **DEXTIFY / Railway production**, and the **target design** for roughly **2,000–3,000 concurrent viewers** in normal operation with **capacity to pass validation at 5,000** concurrent streams—without compromising playback quality on mobile and PWA clients.
 
-It is a **planning and rollout guide**. It does not change runtime behavior until implemented on a separate Git branch and validated in staging.
+It is a **planning and rollout guide**. See **§6.1 Implementation status** for what is already shipped.
+
+### 6.1 Implementation status (December 2025)
+
+| Phase | Status |
+| --- | --- |
+| A — Object storage + studio upload | **Shipped** (R2 client, lecture fields, direct multipart upload in PR #11, legacy multer fallback) |
+| B — Upload-time HLS worker | **Shipped** (inline worker; `pending` → HLS on R2) |
+| C — CDN | **Partial** — private `hls-api` playback works; optional `STORAGE_CDN_BASE_URL` / custom domain not required yet |
+| D — PostgreSQL | **Not started** — still SQLite |
+| E — Legacy migration | **In progress** — Teaching “Migrate to cloud” + worker re-encode; optional `STORAGE_DELETE_LOCAL_MASTER` |
+
+5k load validation and full CDN cutover remain open (§7–8).
 
 ---
 
