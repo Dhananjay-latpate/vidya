@@ -17,6 +17,18 @@ import {
   abortMultipartUpload,
 } from "../utils/objectStorage.js";
 import { markLecturePendingById } from "./mediaPipeline.js";
+import {
+  updateSectionDuration,
+  updateCourseDuration,
+} from "../controllers/courseController.js";
+import { MIN_MEDIA_PROBE_BYTES } from "../utils/transcode.js";
+
+const CANCELLABLE_MEDIA = new Set([
+  "uploading",
+  "pending",
+  "processing",
+  "failed",
+]);
 
 const pad2 = (n) => String(n).padStart(2, "0");
 const DEFAULT_PART_BYTES = 8 * 1024 * 1024;
@@ -249,5 +261,73 @@ export const completeStudioDirectUpload = async (req, res) => {
   } catch (error) {
     console.error("[studio-direct-upload] complete:", error);
     res.status(500).json({ message: "Could not complete upload" });
+  }
+};
+
+export const cancelStudioDirectUpload = async (req, res) => {
+  try {
+    const { lectureId } = req.params;
+    const { uploadId, objectKey } = req.body || {};
+
+    const lecture = await Lecture.findByPk(lectureId, {
+      include: [
+        {
+          model: Section,
+          as: "section",
+          include: [{ model: Course, as: "course" }],
+        },
+      ],
+    });
+
+    const course = lecture?.section?.course;
+    if (!lecture || !course) {
+      return res.status(404).json({ message: "Lecture not found" });
+    }
+    if (!assertCourseStaff(req.user, course)) {
+      return res.status(403).json({ message: "Not allowed" });
+    }
+
+    const status = lecture.mediaStatus || "uploading";
+    if (!CANCELLABLE_MEDIA.has(status)) {
+      return res.status(400).json({
+        message: "This lecture cannot be cancelled (already published to students).",
+      });
+    }
+
+    const key = objectKey || lecture.objectKey;
+    if (uploadId && key && key.startsWith(`lectures/${lectureId}/`)) {
+      try {
+        await abortMultipartUpload(key, uploadId);
+      } catch (error) {
+        console.warn("[studio-direct-upload] abort multipart:", error.message);
+      }
+    }
+
+    if (lecture.path && fs.existsSync(lecture.path)) {
+      try {
+        const stats = await fsp.stat(lecture.path);
+        if (stats.size < MIN_MEDIA_PROBE_BYTES) {
+          await fsp.unlink(lecture.path);
+        }
+      } catch (error) {
+        console.warn("[studio-direct-upload] unlink placeholder:", error.message);
+      }
+    }
+
+    const sectionId = lecture.SectionId;
+    const courseId = course.id;
+    await lecture.destroy();
+
+    if (sectionId) {
+      await updateSectionDuration(sectionId);
+    }
+    if (courseId) {
+      await updateCourseDuration(courseId);
+    }
+
+    res.json({ ok: true, message: "Upload cancelled" });
+  } catch (error) {
+    console.error("[studio-direct-upload] cancel:", error);
+    res.status(500).json({ message: "Could not cancel upload" });
   }
 };

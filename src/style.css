@@ -1944,6 +1944,35 @@ select option {
   border-color: rgba(180, 40, 40, 0.2);
 }
 
+.upload-job-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.upload-job-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.upload-job-cancel {
+  flex-shrink: 0;
+  border: 1px solid rgba(69, 49, 45, 0.25);
+  background: #fff;
+  color: #45312d;
+  border-radius: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.upload-job-cancel:active {
+  background: rgba(0, 0, 0, 0.04);
+}
+
 .upload-job-title {
   font-weight: 600;
   font-size: 0.9rem;
