@@ -8,7 +8,8 @@
     "start": "node index.js",
     "dev": "nodemon index.js",
     "worker:media": "node scripts/media-worker.js",
-    "db:migrate-sqlite-to-postgres": "node scripts/migrate-sqlite-to-postgres.mjs"
+    "db:migrate-sqlite-to-postgres": "node scripts/migrate-sqlite-to-postgres.mjs",
+    "db:verify-catalog": "node scripts/verify-catalog.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1184.0",
