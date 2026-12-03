@@ -45,7 +45,10 @@ const User = sequelize.define("User", {
     type: DataTypes.ENUM("user", "teacher", "admin"),
     defaultValue: "user",
   },
-  featuredCourse: DataTypes.UUIDV4,
+  featuredCourse: {
+    type: DataTypes.UUID,
+    allowNull: true,
+  },
   deflang: DataTypes.STRING,
   defvideo: DataTypes.STRING,
 });
