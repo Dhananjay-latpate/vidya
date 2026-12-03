@@ -1,5 +1,6 @@
 import { Op } from "sequelize";
 import sequelize from "../config/database.js";
+import { dateOnOrAfterDaysAgo } from "../utils/queryHelpers.js";
 import {
   CourseProgress,
   Course,
@@ -24,7 +25,7 @@ export const getUserDashboardAnalytics = async (req, res) => {
           where: {
             UserId: userId,
             date: {
-              [Op.gte]: sequelize.literal("date('now', '-30 days')"),
+              [Op.gte]: dateOnOrAfterDaysAgo(30),
             },
           },
           attributes: ["date", "watchTimeSeconds"],

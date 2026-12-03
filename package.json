@@ -11,7 +11,7 @@
     "build": "vite build",
     "test": "npm run test:frontend && npm run test:backend",
     "test:frontend": "vitest run --passWithNoTests",
-    "test:backend": "node --test backend/tests/entitlement.test.js",
+    "test:backend": "node --test backend/tests/*.test.js",
     "test:watch": "vitest",
     "server": "npm start -w backend",
     "dev": "concurrently \"npm run dev-server\" \"npm run start\"",
