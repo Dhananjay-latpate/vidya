@@ -53,8 +53,11 @@ The script:
 - Copies `Sessions` for logged-in users
 
 4. Set `DATABASE_URL` on the **vidya** service (if not already).
-5. Redeploy. Logs should show: `Database ready (postgres)`.
-6. Smoke-test: login, catalog, playback grant, one studio upload.
+5. Redeploy. Logs should show: `Database ready (postgres)` and `Database & tables created!` (no `type "uuidv4" does not exist`).
+6. Run the SQLite→Postgres copy script **before** or right after first successful sync if you need existing users/courses (empty Postgres = fresh DB until you migrate).
+7. Smoke-test: login, catalog, playback grant, one studio upload.
+
+**Crash loop after enabling Postgres?** Check deploy logs for `type "uuidv4" does not exist` — upgrade to a build that includes the `User.featuredCourse` UUID fix, or temporarily **remove `DATABASE_URL`** to fall back to SQLite on the volume until the fix is deployed.
 
 ## 3. Rollback
 
