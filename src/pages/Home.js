@@ -11,6 +11,7 @@ import ContinueWatching from "../components/Cards/ContinueWatching.js";
 import { ChevronRight } from "../assets/index.js";
 import Loader from "../components/Loader/Loader.js";
 import { Preferences } from "@capacitor/preferences";
+import { BRAND } from "../config/brand.js";
 
 const Home = ({ category }) => {
   const [homeData, setHomeData] = useState(null);
@@ -123,7 +124,7 @@ const Home = ({ category }) => {
   ];
   return (
     <>
-      <PreNav name={"VIDYA"} />
+      <PreNav name={BRAND.navTitle} />
       <Navbar navItem={category} />
       {isLoading && <Loader />}
       {!isLoading && (

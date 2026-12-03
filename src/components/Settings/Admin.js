@@ -1040,7 +1040,7 @@ const Admin = () => {
         </div>
         {scheduleDraft.trigger === "startup" && (
           <div className="scan-schedule-next">
-            A scan runs whenever the VIDYA server starts.
+            A scan runs whenever the Eklavya Foundation server starts.
           </div>
         )}
         {scanSchedule.nextRunAt && (

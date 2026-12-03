@@ -12,6 +12,8 @@ import {
   Plus,
   FolderMinusSolid,
 } from "../assets";
+import { BRAND } from "../config/brand.js";
+
 const Welcome = () => (
   <motion.div
     initial={{ opacity: 0, x: 20 }}
@@ -26,13 +28,9 @@ const Welcome = () => (
     <div className="to">
       <ToLogo />
     </div>
-    <div className="vidya">VIDYA</div>
-    <div className="server-tagline">A Media Server for video lectures</div>
-    <div className="server-description">
-      The word "Vidya", meaning "knowledge" or "learning," is used in multiple
-      Indian languages. It's a common term with Sanskrit origins that has been
-      adopted by many Indian languages
-    </div>
+    <div className="vidya">{BRAND.name}</div>
+    <div className="server-tagline">{BRAND.tagline}</div>
+    <div className="server-description">{BRAND.welcomeDescription}</div>
   </motion.div>
 );
 

@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'media.vidya.app',
-  appName: 'VIDYA',
+  appName: 'Eklavya',
   webDir: 'build',
   server: {
     androidScheme: "http",

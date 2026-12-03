@@ -11,12 +11,17 @@ import axios from "./api/axiosInstance.js";
 import { SafeArea } from "capacitor-plugin-safe-area";
 import Background from "./components/Background/Background";
 import Loader from "./components/Loader/Loader.js";
-import { updateCacheOnPreferenceChange } from "./api/axiosInstance.js";
 import "./style.css";
+import {
+  ensureFixedServerUrl,
+  FIXED_SERVER_URL,
+  getConfiguredServerUrl,
+  hasFixedServerUrl,
+} from "./config/serverUrl.js";
+import { updateCacheOnPreferenceChange } from "./api/axiosInstance.js";
 
 const FirstStartUp = lazy(() => import("./pages/FirstStartUp"));
 const AnimatedRoutes = lazy(() => import("./AnimatedRoutes"));
-const ServerIP = lazy(() => import("./components/ServerIP.js"));
 const AuthProvider = lazy(() =>
   import("./context/AuthContext").then((module) => ({
     default: module.AuthProvider,
@@ -25,7 +30,6 @@ const AuthProvider = lazy(() =>
 
 const EXIT_ON_BACK_PATHS = ["/", "/login"];
 const CACHE_KEY_FIRST_STARTUP = "first_startup_check";
-const CACHE_KEY_IP = "IP";
 const CACHE_EXPIRY = 60 * 60 * 1000;
 
 const AppContent = () => {
@@ -33,10 +37,8 @@ const AppContent = () => {
   const location = useLocation();
 
   const [isFirstStartUp, setIsFirstStartUp] = useState(null);
-  const [isServerIPSet, setIsServerIPSet] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [appState, setAppState] = useState({
-    showServerIP: false,
     showFirstStartUp: false,
     showMainApp: false,
   });
@@ -84,82 +86,55 @@ const AppContent = () => {
     }
   };
 
-  const updateServerIPAndReload = async (newIP) => {
-    try {
-      await Preferences.set({ key: CACHE_KEY_IP, value: newIP });
-      updateCacheOnPreferenceChange(CACHE_KEY_IP, newIP);
-      localStorage.setItem(
-        CACHE_KEY_IP,
-        JSON.stringify({
-          value: newIP,
-          timestamp: Date.now(),
-        }),
-      );
-
-      setIsServerIPSet(true);
-      setAppState({
-        showServerIP: false,
-        showFirstStartUp: false,
-        showMainApp: true,
-      });
-
-      setTimeout(() => {
-        window.location.href = "/";
-      }, 100);
-    } catch (error) {
-      console.error("Failed to update server IP:", error);
-    }
-  };
-
   useEffect(() => {
     const initApp = async () => {
       setIsLoading(true);
       try {
-        const serverIP = await checkCachedValue(CACHE_KEY_IP);
-        setIsServerIPSet(!!serverIP);
+        if (hasFixedServerUrl()) {
+          await ensureFixedServerUrl();
+          updateCacheOnPreferenceChange("IP", FIXED_SERVER_URL);
+        }
 
-        if (serverIP) {
-          try {
-            const cachedFirstStartup = await checkCachedValue(
+        const serverURL = await getConfiguredServerUrl();
+        if (!serverURL) {
+          console.error("No server URL configured.");
+          setIsFirstStartUp(false);
+          return;
+        }
+
+        try {
+          const cachedFirstStartup = await checkCachedValue(
+            CACHE_KEY_FIRST_STARTUP,
+          );
+
+          if (cachedFirstStartup !== null) {
+            setIsFirstStartUp(cachedFirstStartup === "true");
+          } else {
+            const res = await axios.get("/isFirstStartUp");
+            const isFirstStart = res.data;
+
+            localStorage.setItem(
               CACHE_KEY_FIRST_STARTUP,
+              JSON.stringify({
+                value: String(isFirstStart),
+                timestamp: Date.now(),
+              }),
             );
 
-            if (cachedFirstStartup !== null) {
-              setIsFirstStartUp(cachedFirstStartup === "true");
-            } else {
-              const res = await axios.get("/isFirstStartUp");
-              const isFirstStart = res.data;
+            await Preferences.set({
+              key: CACHE_KEY_FIRST_STARTUP,
+              value: String(isFirstStart),
+            });
 
-              localStorage.setItem(
-                CACHE_KEY_FIRST_STARTUP,
-                JSON.stringify({
-                  value: String(isFirstStart),
-                  timestamp: Date.now(),
-                }),
-              );
-
-              await Preferences.set({
-                key: CACHE_KEY_FIRST_STARTUP,
-                value: String(isFirstStart),
-              });
-
-              setIsFirstStartUp(isFirstStart);
-            }
-          } catch (error) {
-            console.error("Error checking first startup:", error);
-            if (!error.response) {
-              localStorage.removeItem(CACHE_KEY_FIRST_STARTUP);
-              await Preferences.remove({ key: CACHE_KEY_FIRST_STARTUP });
-              setIsServerIPSet(false);
-            } else {
-              setIsFirstStartUp(false);
-            }
+            setIsFirstStartUp(isFirstStart);
           }
+        } catch (error) {
+          console.error("Error checking first startup:", error);
+          setIsFirstStartUp(false);
         }
       } catch (error) {
         console.error("Error initializing app:", error);
         setIsFirstStartUp(false);
-        setIsServerIPSet(false);
       } finally {
         setIsLoading(false);
       }
@@ -171,16 +146,6 @@ const AppContent = () => {
   useEffect(() => {
     if (isLoading) {
       setAppState({
-        showServerIP: false,
-        showFirstStartUp: false,
-        showMainApp: false,
-      });
-      return;
-    }
-
-    if (!isServerIPSet) {
-      setAppState({
-        showServerIP: true,
         showFirstStartUp: false,
         showMainApp: false,
       });
@@ -189,7 +154,6 @@ const AppContent = () => {
 
     if (isFirstStartUp === true) {
       setAppState({
-        showServerIP: false,
         showFirstStartUp: true,
         showMainApp: false,
       });
@@ -197,18 +161,17 @@ const AppContent = () => {
     }
 
     setAppState({
-      showServerIP: false,
       showFirstStartUp: false,
       showMainApp: true,
     });
-  }, [isLoading, isServerIPSet, isFirstStartUp]);
+  }, [isLoading, isFirstStartUp]);
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
 
     const listener = CapacitorApp.addListener("backButton", () => {
       const isOnExitPath = EXIT_ON_BACK_PATHS.includes(location.pathname);
-      if (appState.showFirstStartUp || appState.showServerIP || isOnExitPath) {
+      if (appState.showFirstStartUp || isOnExitPath) {
         CapacitorApp.exitApp();
       } else {
         navigate(-1);
@@ -230,27 +193,6 @@ const AppContent = () => {
       </>
     );
   }
-
-  if (appState.showServerIP) {
-    return (
-      <>
-        <Background />
-        <Suspense fallback={<Loader />}>
-          <ServerIP onSetIP={updateServerIPAndReload} />
-        </Suspense>
-      </>
-    );
-  }
-
-  const handleServerUnreachable = async () => {
-    try {
-      localStorage.removeItem(CACHE_KEY_FIRST_STARTUP);
-      await Preferences.remove({ key: CACHE_KEY_FIRST_STARTUP });
-    } catch (e) {
-      console.error("Error clearing first startup cache:", e);
-    }
-    setIsServerIPSet(false);
-  };
 
   const handleFirstStartUpComplete = async () => {
     try {
@@ -286,7 +228,7 @@ const AppContent = () => {
         </>
       }
     >
-      <AuthProvider onServerUnreachable={handleServerUnreachable}>
+      <AuthProvider>
         <Background />
         <AnimatedRoutes />
       </AuthProvider>
