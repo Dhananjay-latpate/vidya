@@ -115,7 +115,7 @@ const Home = ({ category }) => {
   ];
   return (
     <>
-      <PreNav name={BRAND.name} />
+      <PreNav name={BRAND.navTitle} />
       <Navbar navItem={category} />
       {isLoading && <Loader />}
       {!isLoading && (
