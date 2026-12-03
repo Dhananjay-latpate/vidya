@@ -11,4 +11,9 @@ for f in /app/defaults/*; do
   fi
 done
 
+if [ "$VIDYA_PROCESS" = "media-worker" ]; then
+  echo "Starting dedicated media worker (VIDYA_PROCESS=media-worker)"
+  exec node /app/backend/scripts/media-worker.js
+fi
+
 exec node /app/backend/index.js

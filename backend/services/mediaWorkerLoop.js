@@ -7,7 +7,12 @@ export const isInlineMediaWorkerEnabled = () =>
   String(process.env.MEDIA_WORKER_INLINE || "").toLowerCase() === "true";
 
 export const startInlineMediaWorker = () => {
-  if (!isInlineMediaWorkerEnabled()) return null;
+  if (!isInlineMediaWorkerEnabled()) {
+    console.log(
+      "[media-worker] inline worker disabled (set MEDIA_WORKER_INLINE=true on API, or run dedicated worker service)",
+    );
+    return null;
+  }
   if (!isObjectStorageEnabled()) {
     console.log("[media-worker] inline worker skipped (storage not configured)");
     return null;
