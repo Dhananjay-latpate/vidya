@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import axios from "../../api/axiosInstance";
 import Toast from "../Toast/Toast";
+import { useUploadJobs } from "../../context/UploadJobsContext";
 
 const roleLabel = (role) => {
   if (role === "admin") return "Admin";
@@ -17,7 +18,8 @@ const CourseStudio = () => {
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState("success");
-  const [uploadingCourseId, setUploadingCourseId] = useState(null);
+  const { startUpload, jobs } = useUploadJobs();
+  const activeUploads = jobs.filter((job) => job.phase === "uploading");
   const [lectureTitle, setLectureTitle] = useState("Lecture");
   const [sectionSelections, setSectionSelections] = useState({});
   const [loading, setLoading] = useState(true);
@@ -94,32 +96,26 @@ const CourseStudio = () => {
     }
   };
 
-  const uploadLecture = async (courseId, file) => {
+  const uploadLecture = (courseId, file) => {
     if (!file) return;
-    setUploadingCourseId(courseId);
-    try {
-      const form = new FormData();
-      form.append("file", file);
-      form.append("title", lectureTitle.trim() || "Lecture");
-      form.append("originalFilename", file.name);
-      const sectionId = sectionSelections[courseId];
-      if (sectionId) form.append("sectionId", sectionId);
-
-      await axios.post(`/api/studio/courses/${courseId}/lectures`, form, {
-        withCredentials: true,
-        headers: { "Content-Type": "multipart/form-data" },
+    const sectionId = sectionSelections[courseId];
+    setToastType("success");
+    setToastMessage(
+      "Upload started — watch progress at the bottom. You can leave Teaching or pick another video.",
+    );
+    setShowToast(true);
+    startUpload({
+      courseId,
+      file,
+      title: lectureTitle.trim() || "Lecture",
+      sectionId,
+    })
+      .then(() => refreshCourses())
+      .catch(() => {
+        setToastType("error");
+        setToastMessage("Upload failed — see progress panel for details");
+        setShowToast(true);
       });
-      setToastType("success");
-      setToastMessage("Lecture uploaded and published to library");
-      setShowToast(true);
-      await refreshCourses();
-    } catch (error) {
-      setToastType("error");
-      setToastMessage(error.response?.data?.message || "Upload failed");
-      setShowToast(true);
-    } finally {
-      setUploadingCourseId(null);
-    }
   };
 
   return (
@@ -134,8 +130,10 @@ const CourseStudio = () => {
       )}
       <div className="settings-title">Teaching — Add courses</div>
       <p className="teaching-hint">
-        Create courses here and upload video files. Students see them in the iOS
-        app automatically — no Railway bucket or folder setup required.
+        Create courses here and upload video files. After you pick a video, a
+        progress bar appears at the bottom of the app — you do not need to stay
+        on this screen while the file uploads or encodes. Students see published
+        lectures in the library automatically.
         {mediaRoot ? (
           <>
             {" "}
@@ -225,15 +223,14 @@ const CourseStudio = () => {
               </label>
               <label className="teaching-upload-label">
                 <span className="teaching-primary-btn">
-                  {uploadingCourseId === course.id
-                    ? "Uploading…"
+                  {activeUploads.some((job) => job.courseId === course.id)
+                    ? "Upload in progress…"
                     : "Upload video lecture"}
                 </span>
                 <input
                   type="file"
                   accept="video/*,.mp4,.mkv,.mov,.avi,.webm"
                   hidden
-                  disabled={uploadingCourseId === course.id}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) uploadLecture(course.id, file);

@@ -1,6 +1,6 @@
 import path from "path";
 import fs, { promises as fsp } from "fs";
-import { Course, CourseFolder, Section } from "../models/index.js";
+import { Course, CourseFolder, Lecture, Section } from "../models/index.js";
 import { MEDIA_LIBRARY_PATH } from "../config/path.js";
 import {
   normalizePath,
@@ -65,6 +65,19 @@ const listStudioCourses = async (_req, res) => {
           model: Section,
           as: "sections",
           attributes: ["id", "originalName", "cleanedName", "order"],
+          include: [
+            {
+              model: Lecture,
+              as: "lectures",
+              attributes: [
+                "id",
+                "cleanedName",
+                "mediaStatus",
+                "publishStatus",
+                "processingError",
+              ],
+            },
+          ],
         },
       ],
       order: [
@@ -205,7 +218,18 @@ const finalizeLectureUpload = async (req, res) => {
     );
 
     const savedPath = path.join(req.lectureUploadDir, req.file.filename);
+    let lecture = await Lecture.findOne({ where: { path: savedPath } });
     await markLecturePendingUpload(savedPath);
+    if (lecture) {
+      await lecture.reload();
+    } else {
+      const syncedLecture = synced?.sections
+        ?.flatMap((section) => section.lectures || [])
+        .find((row) => row.path === savedPath);
+      if (syncedLecture?.id) {
+        lecture = await Lecture.findByPk(syncedLecture.id);
+      }
+    }
     setImmediate(() => {
       optimizeVideoForStreaming(savedPath)
         .then(() =>
@@ -218,8 +242,12 @@ const finalizeLectureUpload = async (req, res) => {
       message: "Lecture uploaded",
       file: req.file.filename,
       course: synced,
+      lectureId: lecture?.id || null,
+      mediaStatus: lecture?.mediaStatus || "ready",
       processing:
-        "Video is being prepared for mobile streaming (faststart / H.264). Playback may improve in a minute.",
+        lecture?.mediaStatus === "pending" || lecture?.mediaStatus === "processing"
+          ? "Upload complete. Encoding for mobile and cloud delivery has started — check Upload progress."
+          : "Video is being prepared for mobile streaming (faststart / H.264). Playback may improve in a minute.",
     });
   } catch (error) {
     console.error(error);

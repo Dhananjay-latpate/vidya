@@ -30,6 +30,7 @@ import { expressSecret } from "./config/secrets.js";
 import { warmUpVideoEncoder } from "./utils/transcode.js";
 import { initHlsSessions, shutdownHlsSessions } from "./utils/hlsSession.js";
 import { scanManager } from "./utils/scanManager.js";
+import { startInlineMediaWorker } from "./services/mediaWorkerLoop.js";
 import { DataTypes } from "sequelize";
 const SequelizeStore = sessionConnect(session.Store);
 const app = express();
@@ -279,4 +280,5 @@ process.once("SIGTERM", () => shutdown("SIGTERM"));
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Server is running on port ${PORT}`);
   warmUpVideoEncoder();
+  startInlineMediaWorker();
 });
