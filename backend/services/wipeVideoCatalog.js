@@ -10,8 +10,6 @@ import { User, Server, Course, Lecture, CourseFolder } from "../models/index.js"
 import { MEDIA_LIBRARY_PATH, DATA_PATH } from "../config/path.js";
 import { isObjectStorageEnabled } from "../config/features.js";
 import { storageConfig } from "../config/storage.js";
-import { countOnSequelize, formatCountTable } from "../scripts/catalogCounts.mjs";
-
 const CONTENT_TABLES = [
   '"Announcements"',
   '"Enrollments"',
@@ -85,16 +83,16 @@ const deleteR2LecturesPrefix = async () => {
   return { skipped: false, deleted };
 };
 
+const summarizeCatalog = async () => ({
+  courses: await Course.count(),
+  lectures: await Lecture.count(),
+  folders: await CourseFolder.count(),
+  users: await User.count(),
+});
+
 /** @returns {Promise<Record<string, unknown>>} */
 export const wipeVideoCatalog = async () => {
-  const dialect = sequelize.getDialect();
-  const before = await countOnSequelize(sequelize, dialect);
-  const beforeSummary = {
-    courses: await Course.count(),
-    lectures: await Lecture.count(),
-    folders: await CourseFolder.count(),
-    users: await User.count(),
-  };
+  const beforeSummary = await summarizeCatalog();
 
   await sequelize.query(`TRUNCATE ${CONTENT_TABLES.join(", ")} CASCADE`);
 
@@ -113,19 +111,11 @@ export const wipeVideoCatalog = async () => {
   const cacheRemoved = emptyDirContents(cachePath);
   const r2 = await deleteR2LecturesPrefix();
 
-  const after = await countOnSequelize(sequelize, dialect);
-  const afterSummary = {
-    courses: await Course.count(),
-    lectures: await Lecture.count(),
-    folders: await CourseFolder.count(),
-    users: await User.count(),
-  };
+  const afterSummary = await summarizeCatalog();
 
   return {
-    before: { summary: beforeSummary, counts: before },
-    after: { summary: afterSummary, counts: after },
-    countsTableBefore: formatCountTable(before),
-    countsTableAfter: formatCountTable(after),
+    before: { summary: beforeSummary },
+    after: { summary: afterSummary },
     disk: {
       mediaLibraryPath: MEDIA_LIBRARY_PATH,
       mediaTopLevelRemoved: mediaRemoved,

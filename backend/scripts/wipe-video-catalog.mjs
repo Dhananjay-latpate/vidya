@@ -15,9 +15,7 @@ if (process.env.CONFIRM_WIPE_CATALOG !== "true") {
 
 try {
   const result = await wipeVideoCatalog();
-  console.log("Before:\n", result.countsTableBefore);
   console.log("Summary before:", result.before.summary);
-  console.log("After:\n", result.countsTableAfter);
   console.log("Summary after:", result.after.summary);
   console.log("Disk:", result.disk);
   console.log("R2:", result.r2);
