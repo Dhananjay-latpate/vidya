@@ -27,6 +27,9 @@ import {
 import { scanManager } from "../utils/scanManager.js";
 import { Server } from "../models/index.js";
 import { patchCourseSettings } from "../controllers/courseAdminController.js";
+import { maintenanceWipeAuth } from "../middleware/maintenanceWipe.js";
+import { wipeVideoCatalog } from "../services/wipeVideoCatalog.js";
+
 const router = Router();
 
 router.post("/register", isAdminOrFirstStartUp, register);
@@ -108,5 +111,18 @@ router.post("/delete-category", isAdmin, deleteCategory);
 router.post("/update-instructor", isAdmin, updateInstructor);
 router.post("/delete-instructor", isAdmin, deleteInstructor);
 router.patch("/courses/:courseId", isAdmin, patchCourseSettings);
+
+router.post("/wipe-video-catalog", maintenanceWipeAuth, async (req, res) => {
+  try {
+    const result = await wipeVideoCatalog();
+    res.status(200).json({
+      message: "All video catalog content removed; users and server settings kept",
+      ...result,
+    });
+  } catch (error) {
+    console.error("[wipe-video-catalog]", error);
+    res.status(500).json({ message: "Wipe failed", error: String(error.message) });
+  }
+});
 
 export default router;
