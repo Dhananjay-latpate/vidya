@@ -14,6 +14,7 @@
     "test:backend": "node --test backend/tests/*.test.js",
     "db:verify-catalog": "npm run db:verify-catalog -w backend",
     "db:migrate-sqlite-to-postgres": "npm run db:migrate-sqlite-to-postgres -w backend",
+    "db:wipe-video-catalog": "npm run db:wipe-video-catalog -w backend",
     "test:watch": "vitest",
     "server": "npm start -w backend",
     "dev": "concurrently \"npm run dev-server\" \"npm run start\"",

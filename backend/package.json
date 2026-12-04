@@ -9,7 +9,8 @@
     "dev": "nodemon index.js",
     "worker:media": "node scripts/media-worker.js",
     "db:migrate-sqlite-to-postgres": "node scripts/migrate-sqlite-to-postgres.mjs",
-    "db:verify-catalog": "node scripts/verify-catalog.mjs"
+    "db:verify-catalog": "node scripts/verify-catalog.mjs",
+    "db:wipe-video-catalog": "node scripts/wipe-video-catalog.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1184.0",
