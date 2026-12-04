@@ -1,0 +1,13 @@
+# Railway config for the second service (vidya-media-worker).
+# In the worker service: Settings → Config as code → path: railway.media-worker.toml
+# Required variables: VIDYA_PROCESS=media-worker, DATABASE_URL, STORAGE_* / R2_*
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+healthcheckPath = "/health"
+healthcheckTimeout = 180
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10
