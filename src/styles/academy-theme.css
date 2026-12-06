@@ -1991,6 +1991,8 @@ body:has(.login-container) {
   border: 1px solid var(--academy-border);
   border-radius: var(--academy-radius);
   background: var(--academy-surface);
+  /* Keep OBS credentials clear of the Academy bottom nav */
+  scroll-margin-bottom: calc(var(--academy-bottom-nav-height) + 1rem);
 }
 
 .teaching-broadcast-panel-title {
