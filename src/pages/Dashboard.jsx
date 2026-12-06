@@ -289,6 +289,7 @@ const Dashboard = () => {
               <div className="current-progress-name">Current Progress</div>
 
               {dashboardData &&
+              dashboardData.recentCoursesProgress?.length > 0 ? (
                 dashboardData.recentCoursesProgress.map((item) => (
                   <div className="current-progress-categories" key={item.id}>
                     <div className="current-progress-categories-wrap">
@@ -314,7 +315,13 @@ const Dashboard = () => {
                       ></div>
                     </div>
                   </div>
-                ))}
+                ))
+              ) : (
+                <p className="dashboard-empty-hint">
+                  No courses in progress yet. Start watching from Home or All
+                  Courses.
+                </p>
+              )}
             </div>
             <div className="quick-stats">
               <div className="quick-stats-name">Quick Stats</div>

@@ -767,6 +767,172 @@ body:has(.login-container) {
   white-space: normal;
 }
 
+.screen-shell--catalog {
+  padding-bottom: calc(var(--academy-bottom-nav-height) + 1.5rem) !important;
+  overflow-x: hidden;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.catalog-empty-hint,
+.dashboard-empty-hint {
+  margin: 0.75rem 0 0;
+  font-size: 0.9375rem;
+  color: var(--academy-text-muted);
+  line-height: 1.45;
+}
+
+.player-empty-state {
+  margin: 1.25rem var(--academy-mobile-gutter);
+  padding: 1.5rem 1.1rem;
+  border: 1px solid var(--academy-border);
+  border-radius: 0.75rem;
+  background: var(--academy-bg);
+  text-align: center;
+}
+
+.player-empty-title {
+  margin: 0 0 0.5rem;
+  font-size: 1.2rem;
+}
+
+.player-empty-copy {
+  margin: 0;
+  color: var(--academy-text-muted);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+/* Course detail — mobile stacked layout (overrides absolute thumbnail) */
+.course-instructor-info {
+  height: auto !important;
+  margin: 0 var(--academy-mobile-gutter) 1rem;
+  overflow: visible;
+}
+
+.course-instructor-info-container {
+  width: 100% !important;
+  height: auto !important;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  position: relative;
+  background: var(--academy-bg);
+  border: 1px solid var(--academy-border);
+  border-radius: 0.75rem;
+  padding: 0.85rem;
+  box-sizing: border-box;
+}
+
+.course-instructor-info .top,
+.course-instructor-info .bottom {
+  height: auto !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  align-items: stretch;
+}
+
+.course-instructor-info .img-container.course-info-image.instructor-info-image {
+  position: static !important;
+  transform: none !important;
+  left: auto !important;
+  top: auto !important;
+  width: 100% !important;
+  height: auto !important;
+  margin: 0 !important;
+  order: -1;
+  border-radius: 0.65rem;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  background: var(--academy-surface);
+}
+
+.course-instructor-info .img-container.course-info-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0 !important;
+}
+
+.course-instructor-info .top-container,
+.course-instructor-info .bottom-container {
+  margin: 0 !important;
+  width: 100% !important;
+  max-width: 100%;
+  font-size: 1rem !important;
+  letter-spacing: normal !important;
+  box-sizing: border-box;
+}
+
+.course-instructor-title {
+  margin-right: 0 !important;
+  gap: 0.5rem;
+  align-items: flex-start !important;
+  flex-wrap: wrap;
+}
+
+.course-title-inner {
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem !important;
+}
+
+.course-title-inner > span:first-child {
+  flex: 1 1 100%;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.course-title-inner .svg-div {
+  flex: 0 0 auto;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  background: var(--academy-surface);
+  border: 1px solid var(--academy-border);
+}
+
+.course-title-inner .play-svg svg {
+  scale: 1 !important;
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.course-instructor-info .bottom-container > div {
+  margin-bottom: 0.55rem !important;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.course-instructor-info .drop-cap {
+  font-size: 0.9375rem !important;
+}
+
+.course-content {
+  width: calc(100% - 2 * var(--academy-mobile-gutter)) !important;
+  margin: 0 var(--academy-mobile-gutter) calc(var(--academy-bottom-nav-height) + 1rem) !important;
+  border: 1px solid var(--academy-border) !important;
+  background: var(--academy-bg) !important;
+  box-sizing: border-box;
+}
+
+.content-heading {
+  margin: 0 var(--academy-mobile-gutter) 0.65rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
 .screen-shell--settings.settings-container {
   display: flex;
   flex-direction: column;
@@ -780,9 +946,15 @@ body:has(.login-container) {
   flex-wrap: nowrap;
   gap: 0.5rem;
   overflow-x: auto;
-  padding: 0.15rem 0 0.65rem;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  padding: 0.15rem 0.25rem 0.65rem;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(
+    to right,
+    #000 0%,
+    #000 calc(100% - 1.5rem),
+    transparent 100%
+  );
 }
 
 .settings-tab-bar::-webkit-scrollbar {
@@ -1543,12 +1715,87 @@ body:has(.login-container) {
 
 /* ——— Teaching (settings panel) ——— */
 
-.screen-shell--settings .teaching-hint--compact {
+.screen-shell--settings .admin-setup,
+.screen-shell--settings .folders-title,
+.screen-shell--settings .users-title,
+.screen-shell--settings .folders-action-group,
+.screen-shell--settings .folders-action-group > div {
+  font-size: 1rem !important;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+
+.screen-shell--settings .folders-action-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin: 0.75rem 0;
+}
+
+.screen-shell--settings .folders-action-group > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--academy-border);
+  border-radius: 0.65rem;
+  background: var(--academy-surface);
+}
+
+.screen-shell--settings .scan-trigger-select,
+.screen-shell--settings .enrollment-panel select,
+.screen-shell--settings .course-visibility-row select {
+  width: 100%;
+  max-width: 100%;
+  min-height: 2.75rem;
+  box-sizing: border-box;
   font-size: 0.9375rem;
+}
+
+.screen-shell--settings .enrollment-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.screen-shell--settings .enrollment-panel .modal-buttons,
+.screen-shell--settings .scan-schedule button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 0.5rem;
+  background: var(--academy-blue);
+  color: #fff !important;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  width: fit-content;
+}
+
+.screen-shell--settings .teaching-hint--compact {
+  font-size: 0.9375rem !important;
   line-height: 1.45;
   max-width: none;
   margin-bottom: 1rem;
   color: var(--academy-text-muted);
+}
+
+.screen-shell--settings .teaching-create-card label,
+.screen-shell--settings .teaching-section-label {
+  font-size: 0.9375rem !important;
+  font-weight: 600;
+}
+
+.screen-shell--settings .teaching-primary-btn {
+  background: var(--academy-blue) !important;
+}
+
+.screen-shell--settings .teaching-course-body .teaching-primary-btn[style] {
+  background: var(--academy-blue-dark) !important;
 }
 
 .screen-shell--settings .teaching-hint--meta {

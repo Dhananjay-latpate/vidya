@@ -127,20 +127,27 @@ const Categories = () => {
               </div>
             </div>
           )}
-          {categoriesList.map((e) => (
-            <CategoriesInfo
-              name={e.category}
-              categoryId={e.id}
-              setCategoriesList={setCategoriesList}
-              setCategoryNeedsUpdate={setCategoryNeedsUpdate}
-              categoryNeedsUpdate={categoryNeedsUpdate}
-              setShowToast={setShowToast}
-              setToastMessage={setToastMessage}
-              setToastType={setToastType}
-              key={e.id}
-              isAdmin={isAdmin}
-            />
-          ))}
+          {categoriesList.length === 0 ? (
+            <p className="catalog-empty-hint">
+              No categories yet
+              {isAdmin ? " — use Add New Category to create one." : "."}
+            </p>
+          ) : (
+            categoriesList.map((e) => (
+              <CategoriesInfo
+                name={e.category}
+                categoryId={e.id}
+                setCategoriesList={setCategoriesList}
+                setCategoryNeedsUpdate={setCategoryNeedsUpdate}
+                categoryNeedsUpdate={categoryNeedsUpdate}
+                setShowToast={setShowToast}
+                setToastMessage={setToastMessage}
+                setToastType={setToastType}
+                key={e.id}
+                isAdmin={isAdmin}
+              />
+            ))
+          )}
         </div>
       )}
     </>

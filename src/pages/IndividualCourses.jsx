@@ -659,7 +659,27 @@ const IndividualCourses = () => {
                       <span>{course?.cleanedName || ""}</span>
                       <span
                         className="svg-div play-svg"
-                        onClick={() => navigate(`/course/play/${id}`)}
+                        title={
+                          course?.sections?.some(
+                            (section) => section.lectures?.length > 0,
+                          )
+                            ? "Play"
+                            : "No lectures yet"
+                        }
+                        onClick={() => {
+                          const hasLectures = course?.sections?.some(
+                            (section) => section.lectures?.length > 0,
+                          );
+                          if (!hasLectures) {
+                            setToastType("warning");
+                            setToastMessage(
+                              "This course has no lectures to play yet",
+                            );
+                            setShowToast(true);
+                            return;
+                          }
+                          navigate(`/course/play/${id}`);
+                        }}
                       >
                         <Play />
                       </span>

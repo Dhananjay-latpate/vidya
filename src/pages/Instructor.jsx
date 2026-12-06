@@ -135,20 +135,27 @@ const Instructor = () => {
               </div>
             </div>
           )}
-          {instructors.map((data) => (
-            <InstructorInfo
-              data={data}
-              key={data.id}
-              setInstructors={setInstructors}
-              isAdmin={isAdmin}
-              setShowToast={setShowToast}
-              showToast={showToast}
-              setToastMessage={setToastMessage}
-              toastMessage={toastMessage}
-              setToastType={setToastType}
-              toastType={toastType}
-            />
-          ))}
+          {instructors.length === 0 ? (
+            <p className="catalog-empty-hint">
+              No instructors yet
+              {isAdmin ? " — use Add New Instructor to create one." : "."}
+            </p>
+          ) : (
+            instructors.map((data) => (
+              <InstructorInfo
+                data={data}
+                key={data.id}
+                setInstructors={setInstructors}
+                isAdmin={isAdmin}
+                setShowToast={setShowToast}
+                showToast={showToast}
+                setToastMessage={setToastMessage}
+                toastMessage={toastMessage}
+                setToastType={setToastType}
+                toastType={toastType}
+              />
+            ))
+          )}
         </div>
       )}
     </div>
