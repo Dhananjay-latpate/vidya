@@ -22,6 +22,12 @@ import enrollmentRoutes from "./routes/enrollment.js";
 import announcementRoutes from "./routes/announcements.js";
 import storageRoutes from "./routes/storage.js";
 import { handleStreamLiveWebhook } from "./services/liveSessionService.js";
+import {
+  isLiveArchiveToR2Enabled,
+  isLiveLectureEnabled,
+  isObjectStorageEnabled,
+} from "./config/features.js";
+import { isStreamDevMock } from "./services/cloudflareStream.js";
 import { populateUser } from "./middleware/owner.js";
 import { ensurePlatformSchema } from "./utils/platformSchema.js";
 import { promises as fsp } from "fs";
@@ -251,6 +257,20 @@ app.use("/api/enrollments", enrollmentRoutes);
 app.use("/api/announcements", announcementRoutes);
 app.use("/api/admin/storage", storageRoutes);
 app.post("/api/webhooks/cloudflare-stream", handleStreamLiveWebhook);
+
+/** Public status for preview monitoring (no secrets). */
+app.get("/api/health", (req, res) => {
+  res.json({
+    ok: true,
+    dialect: databaseDialect,
+    features: {
+      liveLecture: isLiveLectureEnabled(),
+      streamDevMock: isStreamDevMock(),
+      streamArchiveToR2: isLiveArchiveToR2Enabled(),
+      objectStorage: isObjectStorageEnabled(),
+    },
+  });
+});
 
 app.get("/isFirstStartUp", async (req, res) => {
   const server = await Server.findAll();
