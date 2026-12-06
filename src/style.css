@@ -1920,6 +1920,26 @@ select option {
   margin-top: 0.65rem;
 }
 
+.teaching-broadcast-creds {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0.65rem 0;
+}
+
+.teaching-broadcast-creds label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  color: #45312d;
+}
+
+.teaching-broadcast-creds .input {
+  width: 100%;
+  max-width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+}
+
 .teaching-retry-btn {
   align-self: flex-start;
   cursor: pointer;

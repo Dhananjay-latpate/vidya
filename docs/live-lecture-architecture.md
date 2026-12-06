@@ -199,7 +199,7 @@ Stream video state → ready (~60s)
 | `POST` | `/api/studio/courses/:courseId/live-sessions` | `{ sectionId, title, scheduledStartAt? }` — creates lecture slot + Stream input | Teacher |
 | `GET` | `/api/studio/live-sessions/:id/broadcast` | Host-only RTMPS/SRT credentials | Teacher |
 | `POST` | `/api/studio/live-sessions/:id/end` | Disable input (`enabled: false`) | Teacher |
-| `GET` | `/api/course/:courseId/live-sessions/active` | Student-facing live rows for a course | Student |
+| `GET` | `/api/course/live-sessions/active?courseId=` | Student-facing live rows for a course | Student |
 | `POST` | `/api/course/playback/grant` | Unchanged path; for live lectures returns `live-hls` / `stream-vod` | Student |
 | `POST` | `/api/webhooks/cloudflare-stream` | `connected` / `disconnected`; then poll video ready → finalize lecture | System |
 
@@ -312,23 +312,26 @@ Use from:
 
 ### 6.4 Phase L1 — Stream Live MVP (core seamless path)
 
+**Status: implemented** (production Stream API + local `STREAM_DEV_MOCK=true` for control-plane verification).
+
 | Step | Implementation |
 | --- | --- |
-| 1. Stream client | `backend/services/cloudflareStream.js` — create live input, disable input, fetch videos for input, mint signed playback token/URL |
-| 2. Create session | `POST .../live-sessions` → `registerStudioLectureSlot` → create live_input with `meta.vidyaLectureId` → save `LiveSession` |
-| 3. Broadcast panel | Teaching UI shows RTMPS URL + stream key + OBS notes (copy buttons) |
-| 4. Webhooks | `POST /api/webhooks/cloudflare-stream` → map `input_id` → session → `live` / `processing_vod` |
-| 5. Finalize VOD | After disconnect, poll `GET .../live_inputs/:id/videos` until `ready` → **update same Lecture** → `stream-vod` |
-| 6. Grant | `issuePlaybackGrant`: if linked session live → `live-hls`; if Stream ready → `stream-vod` |
-| 7. Player | Consume new modes; poll grant while `processing` |
-| 8. Announce | Optional: auto `Announcement` “Class is live” on connected |
+| 1. Stream client | `cloudflareStream.js` — create/get/disable live input, list videos, mint signed tokens (local JWT preferred; `/token` fallback; mock mode) |
+| 2. Create session | `POST .../live-sessions` → slot + live_input → returns RTMPS credentials |
+| 3. Broadcast panel | Teaching UI shows OBS Server + Stream key; mock has Simulate live |
+| 4. Webhooks | `POST /api/webhooks/cloudflare-stream` (+ optional `STREAM_WEBHOOK_SECRET`) |
+| 5. Finalize VOD | End class / disconnect → poll recording → **update same Lecture** → `stream-vod` |
+| 6. Grant | `live-hls` / `live-pending` / `stream-vod` with `manifestUrl` |
+| 7. Player | `hls.js` for Chrome; native HLS on Safari; Live/Replay status banner |
 
-**Acceptance (end-to-end):**
+**Ops note:** Cloudflare account must have **Stream enabled** (API currently returns “Cloudflare Stream not enabled” without a Stream subscription). Until then use `STREAM_DEV_MOCK=true` for local QA only — never in production.
+
+**Acceptance (verified locally with mock):**
 
 1. Teacher selects course **Algorithms**, section **Week 3**, title **Binary Search Live**.
-2. Goes live via OBS; students in that course open that lecture and watch live.
-3. Teacher ends stream; within ~90s the **same** lecture titled Binary Search Live is replayable in Algorithms → Week 3.
-4. No second lecture row; no wrong course.
+2. Go live creates that lecture under Week 3 and returns RTMPS (mock) credentials.
+3. Simulate live → grant `live-hls`; End/save → same lecture `ready` + grant `stream-vod`.
+4. No second lecture row; title preserved.
 
 ### 6.5 Phase L2 — Catalog polish + Path B archive
 

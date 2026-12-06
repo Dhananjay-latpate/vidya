@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import axios from "../../api/axiosInstance";
 import Toast from "../Toast/Toast";
@@ -84,6 +84,7 @@ const CourseStudio = () => {
   const [liveLectureEnabled, setLiveLectureEnabled] = useState(false);
   const [liveBusyCourseId, setLiveBusyCourseId] = useState(null);
   const [broadcastInfo, setBroadcastInfo] = useState(null);
+  const broadcastPanelRef = useRef(null);
 
   const refreshCourses = async () => {
     setLoading(true);
@@ -302,6 +303,12 @@ const CourseStudio = () => {
       );
       setShowToast(true);
       await refreshCourses();
+      requestAnimationFrame(() => {
+        broadcastPanelRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      });
     } catch (error) {
       setToastType("error");
       setToastMessage(
@@ -316,12 +323,17 @@ const CourseStudio = () => {
   const endBroadcastSession = async () => {
     if (!broadcastInfo?.liveSessionId) return;
     try {
-      await axios.post(
+      const { data } = await axios.post(
         `/api/studio/live-sessions/${broadcastInfo.liveSessionId}/end`,
         {},
         { withCredentials: true },
       );
       setBroadcastInfo(null);
+      setToastType("success");
+      setToastMessage(
+        data.message || "Recording saved into this course lecture",
+      );
+      setShowToast(true);
       await refreshCourses();
     } catch (error) {
       setToastType("error");
@@ -335,12 +347,15 @@ const CourseStudio = () => {
   const cancelBroadcastSession = async () => {
     if (!broadcastInfo?.liveSessionId) return;
     try {
-      await axios.post(
+      const { data } = await axios.post(
         `/api/studio/live-sessions/${broadcastInfo.liveSessionId}/cancel`,
         {},
         { withCredentials: true },
       );
       setBroadcastInfo(null);
+      setToastType("success");
+      setToastMessage(data.message || "Live session cancelled");
+      setShowToast(true);
       await refreshCourses();
     } catch (error) {
       setToastType("error");
@@ -355,6 +370,7 @@ const CourseStudio = () => {
     <div className="settings-content">
       {showToast && (
         <Toast
+          key={`${toastType}:${toastMessage}`}
           message={toastMessage}
           type={toastType}
           duration={3000}
@@ -362,14 +378,78 @@ const CourseStudio = () => {
         />
       )}
       {broadcastInfo ? (
-        <div className="teaching-broadcast-panel" role="dialog" aria-label="Live broadcast">
-          <div className="teaching-broadcast-panel-title">Live lecture slot</div>
-          <p className="teaching-hint">
-            Title <strong>{broadcastInfo.title}</strong> is registered in this
-            course. Phase L1 will show OBS RTMPS credentials here.
-          </p>
+        <div
+          ref={broadcastPanelRef}
+          className="teaching-broadcast-panel"
+          role="dialog"
+          aria-label="Live broadcast"
+        >
+          <div className="teaching-broadcast-panel-title">
+            Live lecture — {broadcastInfo.title}
+          </div>
           <p className="teaching-hint">{broadcastInfo.message}</p>
+          {broadcastInfo.rtmpsUrl ? (
+            <div className="teaching-broadcast-creds">
+              <label>
+                OBS Server
+                <input
+                  className="input"
+                  readOnly
+                  value={broadcastInfo.rtmpsUrl}
+                  onFocus={(e) => e.target.select()}
+                />
+              </label>
+              <label>
+                OBS Stream key
+                <input
+                  className="input"
+                  readOnly
+                  value={broadcastInfo.rtmpsStreamKey || ""}
+                  onFocus={(e) => e.target.select()}
+                />
+              </label>
+              {broadcastInfo.mock ? (
+                <p className="teaching-hint">
+                  DEV MOCK mode — click Simulate live, then End / save lecture to
+                  finalize the recording into this course.
+                </p>
+              ) : (
+                <p className="teaching-hint">
+                  In OBS: Settings → Stream → Service Custom → paste Server + Stream
+                  key → Start Streaming.
+                </p>
+              )}
+            </div>
+          ) : null}
           <div className="teaching-broadcast-actions">
+            {broadcastInfo.mock ? (
+              <motion.button
+                type="button"
+                className="teaching-live-btn"
+                whileTap={{ scale: 0.97 }}
+                onClick={async () => {
+                  try {
+                    await axios.post(
+                      `/api/studio/live-sessions/${broadcastInfo.liveSessionId}/simulate-live`,
+                      {},
+                      { withCredentials: true },
+                    );
+                    setToastType("success");
+                    setToastMessage("Mock broadcast marked live");
+                    setShowToast(true);
+                    await refreshCourses();
+                  } catch (error) {
+                    setToastType("error");
+                    setToastMessage(
+                      error.response?.data?.message || "Simulate live failed",
+                    );
+                    setShowToast(true);
+                  }
+                }}
+              >
+                Simulate live
+              </motion.button>
+            ) : null}
             <motion.button
               type="button"
               className="teaching-retry-btn"

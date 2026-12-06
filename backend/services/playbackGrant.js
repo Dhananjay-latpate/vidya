@@ -4,6 +4,10 @@ import { getCdnUrlForKey } from "../utils/objectStorage.js";
 import { canPlayLecture } from "./entitlement.js";
 import { hlsPlaybackUrl } from "./r2HlsPlayback.js";
 import { LiveSession } from "../models/index.js";
+import {
+  isStreamConfigured,
+  mintSignedPlaybackToken,
+} from "./cloudflareStream.js";
 
 const LIVE_SESSION_ACTIVE = new Set([
   "scheduled",
@@ -30,16 +34,36 @@ export const issuePlaybackGrant = async (user, lectureId) => {
     LIVE_SESSION_ACTIVE.has(liveSession.status) &&
     (lecture.mediaStatus === "live" || lecture.mediaStatus === "processing")
   ) {
-    if (liveSession.status === "live" && liveSession.streamLiveInputId) {
-      return {
-        mode: "live-hls",
-        lectureId: lecture.id,
-        liveSessionId: liveSession.id,
-        expiresAt,
-        status: liveSession.status,
-        message:
-          "Live playback URL minting lands in phase L1 — Stream input is linked.",
-      };
+    if (
+      liveSession.status === "live" &&
+      liveSession.streamLiveInputId &&
+      isStreamConfigured()
+    ) {
+      try {
+        const signed = await mintSignedPlaybackToken(
+          liveSession.streamLiveInputId,
+          config.signTtlSeconds,
+        );
+        return {
+          mode: "live-hls",
+          lectureId: lecture.id,
+          liveSessionId: liveSession.id,
+          manifestUrl: signed.manifestUrl,
+          expiresAt: signed.expiresAt || expiresAt,
+          status: liveSession.status,
+        };
+      } catch (error) {
+        console.error("[playback-grant] live token:", error);
+        return {
+          mode: "live-pending",
+          lectureId: lecture.id,
+          liveSessionId: liveSession.id,
+          expiresAt,
+          status: liveSession.status,
+          mediaStatus: lecture.mediaStatus,
+          message: "Live stream is starting — retry in a moment.",
+        };
+      }
     }
 
     return {
@@ -57,17 +81,25 @@ export const issuePlaybackGrant = async (user, lectureId) => {
     };
   }
 
+  const streamVideoId =
+    lecture.qualityMetadata?.streamVideoId || liveSession?.streamVideoId;
+
   if (
     lecture.storageProvider === "stream" &&
     lecture.mediaStatus === "ready" &&
-    lecture.qualityMetadata?.streamVideoId
+    streamVideoId &&
+    isStreamConfigured()
   ) {
+    const signed = await mintSignedPlaybackToken(
+      streamVideoId,
+      config.signTtlSeconds,
+    );
     return {
       mode: "stream-vod",
       lectureId: lecture.id,
-      streamVideoId: lecture.qualityMetadata.streamVideoId,
-      expiresAt,
-      message: "Stream VOD signed URL minting lands in phase L1.",
+      streamVideoId,
+      manifestUrl: signed.manifestUrl,
+      expiresAt: signed.expiresAt || expiresAt,
     };
   }
 
@@ -87,8 +119,6 @@ export const issuePlaybackGrant = async (user, lectureId) => {
       };
     }
 
-    // Private R2: single presigned URLs break HLS child playlists/segments.
-    // Route playback through the API so every .m3u8/.ts stays authenticated.
     return {
       mode: "hls-api",
       manifestUrl: hlsPlaybackUrl(lecture.id, "master.m3u8"),

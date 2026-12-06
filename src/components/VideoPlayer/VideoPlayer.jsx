@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import React, { useState, useRef, useCallback, memo, useEffect } from "react";
+import Hls from "hls.js";
 import axios from "../../api/axiosInstance";
 import {
   Captions,
@@ -19,6 +20,47 @@ import {
   VolumeLowSolid,
   VolumeMuteSolid,
 } from "../../assets";
+
+const canUseNativeHls = (video) =>
+  Boolean(
+    video?.canPlayType("application/vnd.apple.mpegurl") ||
+      video?.canPlayType("application/x-mpegURL"),
+  );
+
+const attachHlsManifest = (video, manifestUrl, hlsRef) => {
+  if (hlsRef.current) {
+    hlsRef.current.destroy();
+    hlsRef.current = null;
+  }
+  if (!manifestUrl || !video) return;
+
+  if (canUseNativeHls(video) && !Hls.isSupported()) {
+    videoSrcSafeAssign(video, manifestUrl);
+    return;
+  }
+
+  if (Hls.isSupported()) {
+    const hls = new Hls({
+      enableWorker: true,
+      lowLatencyMode: true,
+      backBufferLength: 90,
+    });
+    hls.loadSource(manifestUrl);
+    hls.attachMedia(video);
+    hlsRef.current = hls;
+    return;
+  }
+
+  videoSrcSafeAssign(video, manifestUrl);
+};
+
+const videoSrcSafeAssign = (video, url) => {
+  try {
+    video.src = url;
+  } catch {
+    /* ignore */
+  }
+};
 
 const formatTime = (time) => {
   if (!Number.isFinite(time) || time < 0) return "0:00";
@@ -506,7 +548,18 @@ const VideoPlayer = ({
   );
   const hlsFallbackRef = useRef(false);
   const streamingAdviceRef = useRef(null);
+  const hlsPlayerRef = useRef(null);
   const seekThreshold = 1;
+
+  useEffect(
+    () => () => {
+      if (hlsPlayerRef.current) {
+        hlsPlayerRef.current.destroy();
+        hlsPlayerRef.current = null;
+      }
+    },
+    [],
+  );
 
   const [state, setState] = useState({
     isPlaying: false,
@@ -522,7 +575,9 @@ const VideoPlayer = ({
     showControls: true,
     selectedLanguage: deflang || null,
     lectureId: LectureId,
-    videoSrc: defvideo && defvideo !== "direct" ? null : videoSource,
+    // Wait for playback/grant before attaching a src — live/Stream slots are
+    // empty placeholders and must not hit legacy /stream.
+    videoSrc: null,
     sourceDuration: videoDuration || 0,
     quality: null,
     resolvedQuality: "direct",
@@ -644,6 +699,55 @@ const VideoPlayer = ({
 
   useEffect(() => {
     let cancelled = false;
+    let pollTimer = null;
+
+    const applyManifestGrant = (grant) => {
+      const resumeAt =
+        grant?.mode === "live-hls"
+          ? 0
+          : initialVideoProgress > 0
+            ? initialVideoProgress
+            : 0;
+      videoSrcRef.current = grant.manifestUrl;
+      qualitiesRef.current = Array.isArray(grant.qualities)
+        ? grant.qualities
+        : [];
+      const qualityLabel =
+        grant.mode === "live-hls"
+          ? "live"
+          : grant.mode === "stream-vod"
+            ? "stream"
+            : "cdn";
+      setState((prev) => ({
+        ...prev,
+        qualities: qualitiesRef.current,
+        quality: qualityLabel,
+        resolvedQuality: qualityLabel,
+        videoSrc: grant.manifestUrl,
+        startOffset: 0,
+        currentTime: resumeAt,
+        liveStatusMessage:
+          grant.mode === "live-hls"
+            ? "Live"
+            : grant.mode === "stream-vod"
+              ? "Replay"
+              : null,
+      }));
+      if (videoRef.current && grant.manifestUrl) {
+        attachHlsManifest(videoRef.current, grant.manifestUrl, hlsPlayerRef);
+      }
+      if (resumeAt > 0) {
+        pendingSeekRef.current = resumeAt;
+      }
+    };
+
+    const scheduleLivePoll = (delayMs = 2500) => {
+      if (cancelled || pollTimer) return;
+      pollTimer = setTimeout(() => {
+        pollTimer = null;
+        loadQualities();
+      }, delayMs);
+    };
 
     const loadQualities = async () => {
       try {
@@ -655,55 +759,36 @@ const VideoPlayer = ({
         if (cancelled) return;
 
         const grant = grantResponse.data;
-        if (grant?.mode === "live-pending" || grant?.mode === "live-hls") {
+        if (grant?.mode === "live-pending") {
           setState((prev) => ({
             ...prev,
             videoSrc: "",
             qualities: [],
-            quality: grant.mode === "live-hls" ? "live" : "waiting",
-            resolvedQuality: grant.mode === "live-hls" ? "live" : "waiting",
+            quality: "waiting",
+            resolvedQuality: "waiting",
             liveStatusMessage:
-              grant.message ||
-              (grant.mode === "live-hls"
-                ? "Live stream"
-                : "Waiting for live lecture…"),
+              grant.message || "Waiting for live lecture…",
           }));
-          return;
-        }
-        if (grant?.mode === "stream-vod") {
-          setState((prev) => ({
-            ...prev,
-            videoSrc: "",
-            qualities: [],
-            quality: "stream",
-            resolvedQuality: "stream",
-            liveStatusMessage:
-              grant.message || "Stream recording ready (playback in phase L1)",
-          }));
+          // Keep polling until broadcast starts or recording finalizes.
+          scheduleLivePoll(
+            grant.status === "processing_vod" ||
+              grant.mediaStatus === "processing"
+              ? 3000
+              : 2500,
+          );
           return;
         }
         if (
+          grant?.mode === "live-hls" ||
+          grant?.mode === "stream-vod" ||
           grant?.mode === "hls-cdn" ||
           grant?.mode === "hls-signed" ||
           grant?.mode === "hls-api"
         ) {
-          const resumeAt =
-            initialVideoProgress > 0 ? initialVideoProgress : 0;
-          videoSrcRef.current = grant.manifestUrl;
-          qualitiesRef.current = Array.isArray(grant.qualities)
-            ? grant.qualities
-            : [];
-          setState((prev) => ({
-            ...prev,
-            qualities: qualitiesRef.current,
-            quality: "cdn",
-            resolvedQuality: "cdn",
-            videoSrc: grant.manifestUrl,
-            startOffset: 0,
-            currentTime: resumeAt,
-          }));
-          if (resumeAt > 0) {
-            pendingSeekRef.current = resumeAt;
+          applyManifestGrant(grant);
+          // Live can drop briefly; re-check grant so students hand off to VOD.
+          if (grant.mode === "live-hls") {
+            scheduleLivePoll(8000);
           }
           return;
         }
@@ -725,6 +810,7 @@ const VideoPlayer = ({
           qualities: profiles,
           sourceDuration: duration,
           duration: duration || prev.duration,
+          liveStatusMessage: null,
         }));
 
         const resumeAt =
@@ -741,6 +827,21 @@ const VideoPlayer = ({
       } catch (error) {
         if (cancelled) return;
         console.error("Failed to load video qualities:", error);
+        const status = error?.response?.status;
+        if (status === 409) {
+          setState((prev) => ({
+            ...prev,
+            videoSrc: "",
+            qualities: [],
+            quality: "waiting",
+            resolvedQuality: "waiting",
+            liveStatusMessage:
+              error.response?.data?.message ||
+              "Lecture is on Cloudflare Stream — waiting for playback grant…",
+          }));
+          scheduleLivePoll(3000);
+          return;
+        }
         const fallbackDuration = videoDuration || 0;
         const resumeAt =
           initialVideoProgress > 0 && initialVideoProgress < fallbackDuration - 1
@@ -748,7 +849,7 @@ const VideoPlayer = ({
             : 0;
         qualitiesRef.current = [];
         sourceDurationRef.current = fallbackDuration;
-        videoSrcRef.current = videoSource;
+        videoSrcRef.current = videoSource || null;
         sourceOffsetRef.current = 0;
         pendingSeekRef.current = resumeAt || null;
         if (
@@ -764,7 +865,7 @@ const VideoPlayer = ({
           qualities: [],
           quality: "direct",
           resolvedQuality: "direct",
-          videoSrc: videoSource,
+          videoSrc: videoSource || null,
           startOffset: 0,
           currentTime: resumeAt,
           sourceDuration: videoDuration || prev.sourceDuration,
@@ -776,6 +877,7 @@ const VideoPlayer = ({
 
     return () => {
       cancelled = true;
+      if (pollTimer) clearTimeout(pollTimer);
     };
   }, [LectureId]);
 
@@ -787,8 +889,7 @@ const VideoPlayer = ({
     hasPlayedRef.current = false;
     sourceOffsetRef.current = 0;
     sourceDurationRef.current = videoDuration || 0;
-    videoSrcRef.current =
-      defvideo && defvideo !== "direct" ? null : videoSource;
+    videoSrcRef.current = null;
     qualitiesRef.current = [];
     autoStateRef.current = { lastSwitch: 0, stallCount: 0, lastStall: 0 };
     setState((prev) => ({
@@ -799,11 +900,12 @@ const VideoPlayer = ({
       sourceDuration: videoDuration || 0,
       isPlaying: false,
       lectureId: LectureId,
-      videoSrc: defvideo && defvideo !== "direct" ? null : videoSource,
+      videoSrc: null,
       quality: null,
       resolvedQuality: "direct",
       startOffset: 0,
       qualities: [],
+      liveStatusMessage: null,
     }));
   }, [LectureId]);
 

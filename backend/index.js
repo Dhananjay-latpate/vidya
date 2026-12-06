@@ -21,6 +21,7 @@ import studioRoutes from "./routes/studio.js";
 import enrollmentRoutes from "./routes/enrollment.js";
 import announcementRoutes from "./routes/announcements.js";
 import storageRoutes from "./routes/storage.js";
+import { handleStreamLiveWebhook } from "./services/liveSessionService.js";
 import { populateUser } from "./middleware/owner.js";
 import { ensurePlatformSchema } from "./utils/platformSchema.js";
 import { promises as fsp } from "fs";
@@ -249,10 +250,20 @@ app.use("/api/studio", studioRoutes);
 app.use("/api/enrollments", enrollmentRoutes);
 app.use("/api/announcements", announcementRoutes);
 app.use("/api/admin/storage", storageRoutes);
+app.post("/api/webhooks/cloudflare-stream", handleStreamLiveWebhook);
 
 app.get("/isFirstStartUp", async (req, res) => {
   const server = await Server.findAll();
-  res.status(200).json(server[0].isFirstStartUp);
+  // Defensive: if an admin already exists, first-start is over even if the flag
+  // was left true after a partial registration.
+  if (server[0]?.isFirstStartUp) {
+    const adminCount = await User.count({ where: { role: "admin" } });
+    if (adminCount > 0) {
+      await server[0].update({ isFirstStartUp: false });
+      return res.status(200).json(false);
+    }
+  }
+  res.status(200).json(Boolean(server[0]?.isFirstStartUp));
 });
 app.get("*", (req, res) => {
   res.sendFile(path.join(WEB_PATH, "index.html"));

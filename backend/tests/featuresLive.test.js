@@ -34,8 +34,10 @@ test("FEATURE_LIVE_LECTURE enables when true", () => {
 test("Stream is unconfigured without account credentials", () => {
   const prevAccount = process.env.CLOUDFLARE_ACCOUNT_ID;
   const prevToken = process.env.CLOUDFLARE_STREAM_API_TOKEN;
+  const prevMock = process.env.STREAM_DEV_MOCK;
   delete process.env.CLOUDFLARE_ACCOUNT_ID;
   delete process.env.CLOUDFLARE_STREAM_API_TOKEN;
+  delete process.env.STREAM_DEV_MOCK;
   try {
     assert.equal(isStreamConfigured(), false);
   } finally {
@@ -43,5 +45,7 @@ test("Stream is unconfigured without account credentials", () => {
     else process.env.CLOUDFLARE_ACCOUNT_ID = prevAccount;
     if (prevToken === undefined) delete process.env.CLOUDFLARE_STREAM_API_TOKEN;
     else process.env.CLOUDFLARE_STREAM_API_TOKEN = prevToken;
+    if (prevMock === undefined) delete process.env.STREAM_DEV_MOCK;
+    else process.env.STREAM_DEV_MOCK = prevMock;
   }
 });

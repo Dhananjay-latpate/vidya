@@ -26,6 +26,7 @@ import {
   getLiveBroadcastCredentials,
   endLiveSession,
   cancelLiveSession,
+  simulateMockGoLive,
 } from "../services/liveSessionService.js";
 
 const router = Router();
@@ -39,6 +40,7 @@ router.post("/courses/:courseId/live-sessions", createLiveSession);
 router.get("/live-sessions/:id/broadcast", getLiveBroadcastCredentials);
 router.post("/live-sessions/:id/end", endLiveSession);
 router.post("/live-sessions/:id/cancel", cancelLiveSession);
+router.post("/live-sessions/:id/simulate-live", simulateMockGoLive);
 router.post(
   "/courses/:courseId/lectures/upload/init",
   initStudioDirectUpload,

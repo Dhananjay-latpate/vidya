@@ -16,7 +16,19 @@ import {
   updateCourseDuration,
   updateSectionDuration,
 } from "../controllers/courseController.js";
-import { isStreamConfigured, createLiveInput } from "./cloudflareStream.js";
+import {
+  createLiveInput,
+  disableLiveInput,
+  getLiveInput,
+  hasLocalSigningKey,
+  isStreamConfigured,
+  isStreamDevMock,
+} from "./cloudflareStream.js";
+import {
+  finalizeLiveSessionRecording,
+  markLiveSessionConnected,
+  markLiveSessionDisconnected,
+} from "./liveSessionFinalize.js";
 import { MIN_MEDIA_PROBE_BYTES } from "../utils/transcode.js";
 
 const ACTIVE_STATUSES = new Set([
@@ -27,10 +39,40 @@ const ACTIVE_STATUSES = new Set([
   "processing_vod",
 ]);
 
+const maxConcurrentLivePerCourse = () => {
+  const raw = Number(process.env.STREAM_MAX_CONCURRENT_PER_COURSE || 8);
+  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 8;
+};
+
 const requireLiveFeature = () => {
   if (!isLiveLectureEnabled()) {
     const error = new Error("Live lectures are disabled");
     error.status = 404;
+    throw error;
+  }
+};
+
+const assertWebhookAuthorized = (req) => {
+  const secret = process.env.STREAM_WEBHOOK_SECRET;
+  const production =
+    String(process.env.NODE_ENV || "").toLowerCase() === "production" &&
+    !isStreamDevMock();
+  if (!secret) {
+    if (production) {
+      const error = new Error(
+        "STREAM_WEBHOOK_SECRET is required in production",
+      );
+      error.status = 503;
+      throw error;
+    }
+    return;
+  }
+  const provided =
+    req.get("x-vidya-webhook-secret") ||
+    req.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (provided !== secret) {
+    const error = new Error("Invalid webhook secret");
+    error.status = 401;
     throw error;
   }
 };
@@ -56,6 +98,15 @@ const loadSessionForStaff = async (sessionId, user) => {
   return session;
 };
 
+const credentialsFromInput = (input) => ({
+  rtmpsUrl: input?.rtmps?.url || null,
+  rtmpsStreamKey: input?.rtmps?.streamKey || null,
+  srtUrl: input?.srt?.url || null,
+  srtStreamId: input?.srt?.streamId || null,
+  srtPassphrase: input?.srt?.passphrase || null,
+  streamLiveInputId: input?.uid || null,
+});
+
 export const createLiveSession = async (req, res) => {
   try {
     requireLiveFeature();
@@ -68,12 +119,75 @@ export const createLiveSession = async (req, res) => {
       return res.status(400).json({ message: "sectionId is required" });
     }
 
+    if (!isStreamConfigured()) {
+      return res.status(501).json({
+        configured: false,
+        message:
+          "Cloudflare Stream is not configured. Set CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_STREAM_API_TOKEN (production) or STREAM_DEV_MOCK=true (local).",
+      });
+    }
+
+    if (
+      String(process.env.NODE_ENV || "").toLowerCase() === "production" &&
+      !isStreamDevMock() &&
+      !hasLocalSigningKey()
+    ) {
+      console.warn(
+        "[live-session] STREAM_SIGNING_KEY_ID/PEM unset — falling back to per-viewer Stream /token API (limits scale)",
+      );
+    }
+
+    const activeCount = await LiveSession.count({
+      where: {
+        CourseId: req.params.courseId,
+        status: { [Op.in]: Array.from(ACTIVE_STATUSES) },
+      },
+    });
+    const maxActive = maxConcurrentLivePerCourse();
+    if (activeCount >= maxActive) {
+      return res.status(429).json({
+        message: `This course already has ${activeCount} active live sessions (limit ${maxActive}). End or cancel one first.`,
+      });
+    }
+
     const slot = await registerStudioLectureSlot({
       courseId: req.params.courseId,
       sectionId,
       title: title.trim(),
       originalFilename: "live.mp4",
       user: req.user,
+    });
+
+    let input;
+    try {
+      input = await createLiveInput({
+        vidyaLectureId: slot.lecture.id,
+        courseId: slot.course.id,
+        title: slot.lectureTitle,
+      });
+    } catch (error) {
+      // Roll back empty catalog slot if Stream create fails.
+      try {
+        if (slot.lecture.path && fs.existsSync(slot.lecture.path)) {
+          await fsp.unlink(slot.lecture.path);
+        }
+        await slot.lecture.destroy();
+      } catch (cleanupError) {
+        console.warn("[live-session] cleanup after stream create:", cleanupError);
+      }
+      throw error;
+    }
+
+    const session = await LiveSession.create({
+      title: slot.lectureTitle,
+      status: scheduledStartAt ? "scheduled" : "waiting",
+      scheduledStartAt: scheduledStartAt ? new Date(scheduledStartAt) : null,
+      streamLiveInputId: input.uid,
+      playbackProvider: "stream",
+      hostUserId: req.user.id,
+      CourseId: slot.course.id,
+      SectionId: slot.section.id,
+      LectureId: slot.lecture.id,
     });
 
     await slot.lecture.update({
@@ -86,53 +200,15 @@ export const createLiveSession = async (req, res) => {
       processingError: null,
       qualityMetadata: {
         live: true,
-        source: "cloudflare-stream",
-      },
-    });
-
-    let streamLiveInputId = null;
-    let streamConfigured = isStreamConfigured();
-    let streamReady = false;
-
-    if (streamConfigured) {
-      try {
-        const input = await createLiveInput({
-          vidyaLectureId: slot.lecture.id,
-          courseId: slot.course.id,
-          title: slot.lectureTitle,
-        });
-        streamLiveInputId = input?.uid || null;
-        streamReady = Boolean(streamLiveInputId);
-      } catch (error) {
-        if (error.code !== "STREAM_L1_PENDING" && error.code !== "STREAM_NOT_CONFIGURED") {
-          throw error;
-        }
-        // L0: keep catalog slot; broadcast credentials come in L1.
-        streamConfigured = isStreamConfigured();
-      }
-    }
-
-    const session = await LiveSession.create({
-      title: slot.lectureTitle,
-      status: scheduledStartAt ? "scheduled" : "waiting",
-      scheduledStartAt: scheduledStartAt ? new Date(scheduledStartAt) : null,
-      streamLiveInputId,
-      playbackProvider: "stream",
-      hostUserId: req.user.id,
-      CourseId: slot.course.id,
-      SectionId: slot.section.id,
-      LectureId: slot.lecture.id,
-    });
-
-    await slot.lecture.update({
-      qualityMetadata: {
-        live: true,
-        source: "cloudflare-stream",
+        source: isStreamDevMock() ? "stream-dev-mock" : "cloudflare-stream",
         liveSessionId: session.id,
-        streamConfigured,
-        streamReady,
+        streamLiveInputId: input.uid,
+        streamConfigured: true,
+        streamReady: true,
       },
     });
+
+    const credentials = credentialsFromInput(input);
 
     res.status(201).json({
       liveSessionId: session.id,
@@ -142,13 +218,13 @@ export const createLiveSession = async (req, res) => {
       title: slot.lectureTitle,
       status: session.status,
       mediaStatus: "live",
-      streamConfigured,
-      streamReady,
-      message: streamReady
-        ? "Live lecture slot created — open broadcast credentials to go live."
-        : streamConfigured
-          ? "Live lecture slot created. Stream API wiring lands in phase L1 — credentials not ready yet."
-          : "Live lecture slot created in this course/section. Configure Cloudflare Stream env vars, then continue with phase L1.",
+      streamConfigured: true,
+      streamReady: true,
+      mock: isStreamDevMock(),
+      ...credentials,
+      message: isStreamDevMock()
+        ? "DEV MOCK live slot created in this course. Use End / save lecture to simulate recording finalize."
+        : "Live lecture slot created. Copy RTMPS URL + stream key into OBS and go live.",
     });
   } catch (error) {
     const status = error.status || 500;
@@ -170,28 +246,35 @@ export const getLiveBroadcastCredentials = async (req, res) => {
         liveSessionId: session.id,
         lectureId: session.LectureId,
         message:
-          "Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_STREAM_API_TOKEN, then complete phase L1 Stream API wiring.",
+          "Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_STREAM_API_TOKEN, or STREAM_DEV_MOCK=true for local testing.",
       });
     }
 
     if (!session.streamLiveInputId) {
-      return res.status(501).json({
+      return res.status(409).json({
         configured: true,
         streamReady: false,
         liveSessionId: session.id,
         lectureId: session.LectureId,
-        message:
-          "Stream Live input creation is phase L1 — lecture slot is already registered in the course.",
+        message: "This session has no Stream live input.",
       });
     }
 
-    return res.status(501).json({
+    const input = await getLiveInput(session.streamLiveInputId);
+    res.json({
       configured: true,
-      streamReady: false,
+      streamReady: true,
+      mock: isStreamDevMock(),
       liveSessionId: session.id,
       lectureId: session.LectureId,
-      streamLiveInputId: session.streamLiveInputId,
-      message: "Broadcast credential fetch lands in phase L1.",
+      title: session.title,
+      status: session.status,
+      ...credentialsFromInput(input),
+      obs: {
+        service: "Custom",
+        server: input?.rtmps?.url,
+        streamKey: input?.rtmps?.streamKey,
+      },
     });
   } catch (error) {
     const status = error.status || 500;
@@ -207,27 +290,53 @@ export const endLiveSession = async (req, res) => {
     requireLiveFeature();
     const session = await loadSessionForStaff(req.params.id, req.user);
 
-    if (!ACTIVE_STATUSES.has(session.status) && session.status !== "ready") {
+    if (session.status === "ready") {
+      return res.json({
+        ok: true,
+        liveSessionId: session.id,
+        lectureId: session.LectureId,
+        status: "ready",
+        mediaStatus: "ready",
+        finalized: { ok: true, alreadyReady: true, lectureId: session.LectureId },
+        message: "Recording already saved into this course lecture.",
+      });
+    }
+
+    if (!ACTIVE_STATUSES.has(session.status)) {
       return res.status(400).json({ message: "Session is already closed" });
+    }
+
+    if (session.streamLiveInputId && isStreamConfigured()) {
+      try {
+        await disableLiveInput(session.streamLiveInputId);
+      } catch (error) {
+        console.warn("[live-session] disable input:", error.message);
+      }
     }
 
     await session.update({ status: "processing_vod" });
     if (session.lecture) {
       await session.lecture.update({
         mediaStatus: "processing",
-        processingError: isStreamConfigured()
-          ? null
-          : "Waiting for Cloudflare Stream (phase L1) to finalize recording",
+        processingError: null,
       });
     }
+
+    const finalized = await finalizeLiveSessionRecording(session.id, {
+      attempts: isStreamDevMock() ? 3 : 24,
+      delayMs: isStreamDevMock() ? 50 : 4000,
+    });
 
     res.json({
       ok: true,
       liveSessionId: session.id,
       lectureId: session.LectureId,
-      status: "processing_vod",
-      mediaStatus: "processing",
-      message: "Live session ending — saving lecture into this course slot.",
+      status: finalized.ok ? "ready" : "processing_vod",
+      mediaStatus: finalized.ok ? "ready" : "processing",
+      finalized,
+      message: finalized.ok
+        ? "Recording saved into this course lecture."
+        : "Live session ending — still waiting for Stream recording. Students will see replay when it is ready.",
     });
   } catch (error) {
     const status = error.status || 500;
@@ -247,6 +356,14 @@ export const cancelLiveSession = async (req, res) => {
       return res.status(400).json({
         message: "Recording is ready — cancel is not available",
       });
+    }
+
+    if (session.streamLiveInputId && isStreamConfigured()) {
+      try {
+        await disableLiveInput(session.streamLiveInputId);
+      } catch (error) {
+        console.warn("[live-session] disable on cancel:", error.message);
+      }
     }
 
     const lecture = session.lecture;
@@ -310,5 +427,103 @@ export const listActiveLiveSessionsForCourse = async (req, res) => {
     res
       .status(status)
       .json({ message: error.message || "Could not list live sessions" });
+  }
+};
+
+/**
+ * Cloudflare Stream Live notifications (connected / disconnected / errored).
+ * Also accepts a compact JSON body for STREAM_DEV_MOCK local tests.
+ */
+export const handleStreamLiveWebhook = async (req, res) => {
+  try {
+    if (!isLiveLectureEnabled()) {
+      return res.status(404).json({ message: "Live lectures are disabled" });
+    }
+
+    try {
+      assertWebhookAuthorized(req);
+    } catch (authError) {
+      return res
+        .status(authError.status || 401)
+        .json({ message: authError.message });
+    }
+
+    const body = req.body || {};
+    const eventType =
+      body?.data?.event_type ||
+      body?.event_type ||
+      body?.event ||
+      body?.type ||
+      null;
+    const inputId =
+      body?.data?.input_id ||
+      body?.input_id ||
+      body?.liveInputId ||
+      body?.uid ||
+      null;
+
+    if (!eventType || !inputId) {
+      return res.status(400).json({ message: "event_type and input_id required" });
+    }
+
+    if (
+      eventType === "live_input.connected" ||
+      eventType === "connected"
+    ) {
+      const session = await markLiveSessionConnected(inputId);
+      return res.json({ ok: true, status: session?.status || null });
+    }
+
+    if (
+      eventType === "live_input.disconnected" ||
+      eventType === "disconnected"
+    ) {
+      const session = await markLiveSessionDisconnected(inputId);
+      return res.json({ ok: true, status: session?.status || null });
+    }
+
+    if (eventType === "live_input.errored" || eventType === "errored") {
+      const session = await LiveSession.findOne({
+        where: { streamLiveInputId: inputId },
+        include: [{ model: Lecture, as: "lecture" }],
+      });
+      if (session) {
+        await session.update({ status: "failed" });
+        if (session.lecture) {
+          await session.lecture.update({
+            mediaStatus: "failed",
+            processingError: "Stream reported a live input error",
+          });
+        }
+      }
+      return res.json({ ok: true, status: "failed" });
+    }
+
+    res.json({ ok: true, ignored: true });
+  } catch (error) {
+    console.error("[live-session] webhook:", error);
+    res.status(500).json({ message: "Webhook handling failed" });
+  }
+};
+
+export const simulateMockGoLive = async (req, res) => {
+  try {
+    requireLiveFeature();
+    if (!isStreamDevMock()) {
+      return res.status(400).json({
+        message: "simulate-live is only available with STREAM_DEV_MOCK=true",
+      });
+    }
+    const session = await loadSessionForStaff(req.params.id, req.user);
+    if (!session.streamLiveInputId) {
+      return res.status(409).json({ message: "No stream input on session" });
+    }
+    await markLiveSessionConnected(session.streamLiveInputId);
+    res.json({ ok: true, status: "live" });
+  } catch (error) {
+    const status = error.status || 500;
+    res
+      .status(status)
+      .json({ message: error.message || "Could not simulate live" });
   }
 };
