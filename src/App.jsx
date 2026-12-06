@@ -7,6 +7,7 @@ import { UploadJobsProvider } from "./context/UploadJobsContext";
 import UploadProgressPanel from "./components/Settings/UploadProgressPanel";
 import "./style.css";
 import "./styles/mobile-app.css";
+import "./styles/academy-theme.css";
 import axios from "./api/axiosInstance.js";
 import { BrowserRouter as Router } from "react-router-dom";
 import { SkeletonLoader } from "./assets/index.jsx";

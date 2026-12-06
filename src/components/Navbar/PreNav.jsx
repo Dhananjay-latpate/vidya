@@ -13,10 +13,12 @@ import {
   LogOutCircle,
   Menu,
   User,
+  Bell,
 } from "../../assets";
 import { useAuth } from "../../context/AuthContext";
+import { BRAND } from "../../config/brand.js";
 
-const PreNav = ({ name, progress }) => {
+const PreNav = ({ name, progress, showAnnouncementsDot }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -51,9 +53,16 @@ const PreNav = ({ name, progress }) => {
     };
   }, []);
 
+  const scrollToAnnouncements = () => {
+    const el = document.getElementById("home-announcements");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
   return (
     <>
-      <div className="pre-nav">
+      <div className={isRootPage ? "pre-nav pre-nav--home" : "pre-nav"}>
         <div className="left-group">
           <AnimatePresence>
             {!isRootPage && (
@@ -84,25 +93,54 @@ const PreNav = ({ name, progress }) => {
               <Menu />
             </div>
           </div>
-          <div className="pre-nav-name">{name}</div>
+          {!isRootPage && <div className="pre-nav-name">{name}</div>}
         </div>
+        {isRootPage && (
+          <div className="pre-nav-center">
+            <img
+              className="pre-nav-center-logo"
+              src="/logo192.png"
+              alt=""
+            />
+            <span className="pre-nav-center-name">{BRAND.name}</span>
+          </div>
+        )}
         <div className="search-bar">
           <Search />
         </div>
-        <div className="profile">
-          <div className="svg-div">
-            {progress ? (
-              progress
-            ) : (
-              <span
-                style={{ cursor: "pointer" }}
-                onClick={() => navigate("/settings")}
-              >
-                <User />
-              </span>
-            )}
+        {isRootPage ? (
+          <div className="pre-nav-actions">
+            <div
+              className="navbar-btn pre-nav-bell"
+              onClick={scrollToAnnouncements}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") scrollToAnnouncements();
+              }}
+            >
+              <div className="svg-div">
+                <Bell />
+              </div>
+              {showAnnouncementsDot && <span className="pre-nav-bell-dot" />}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="profile">
+            <div className="svg-div">
+              {progress ? (
+                progress
+              ) : (
+                <span
+                  style={{ cursor: "pointer" }}
+                  onClick={() => navigate("/settings")}
+                >
+                  <User />
+                </span>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       <AnimatePresence>

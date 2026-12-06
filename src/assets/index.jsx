@@ -418,6 +418,20 @@ const SearchSolid = () => (
     <path d="M10 18a7.952 7.952 0 0 0 4.897-1.688l4.396 4.396 1.414-1.414-4.396-4.396A7.952 7.952 0 0 0 18 10c0-4.411-3.589-8-8-8s-8 3.589-8 8 3.589 8 8 8zm0-14c3.309 0 6 2.691 6 6s-2.691 6-6 6-6-2.691-6-6 2.691-6 6-6z"></path>
   </svg>
 );
+
+const Bell = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M12 22c1.103 0 2-.897 2-2h-4c0 1.103.897 2 2 2zm6-6v-5c0-3.301-2.031-6.129-5-7.184V4a1 1 0 1 0-2 0v.816C8.031 5.871 6 8.699 6 12v5l-2 2v1h16v-1l-2-2z" />
+  </svg>
+);
+
+const Download = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M11 15h2V8.414l3.293 3.293 1.414-1.414L12 4.586 8.293 8.293l1.414 1.414L11 8.414V15z" />
+    <path d="M19 18H5v2h14v-2z" />
+  </svg>
+);
+
 export {
   ToggleLeft,
   ToggleRight,
@@ -479,4 +493,6 @@ export {
   VideoSolid,
   PinSolid,
   SearchSolid,
+  Bell,
+  Download,
 };

@@ -13,6 +13,7 @@ import LogIn from "./pages/LogIn";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Courses from "./pages/Courses";
 import { useAuth } from "./context/AuthContext";
+import BottomNav from "./components/Navbar/BottomNav";
 
 const AnimatedRoutes = () => {
   const location = useLocation();
@@ -41,6 +42,7 @@ const AnimatedRoutes = () => {
           </Routes>
         </AnimatePresence>
       </div>
+      <BottomNav />
     </div>
   );
 };
