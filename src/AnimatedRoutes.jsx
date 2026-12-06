@@ -13,6 +13,7 @@ import LogIn from "./pages/LogIn";
 import NotFound from "./pages/NotFound";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Courses from "./pages/Courses";
+import Live from "./pages/Live";
 import { useAuth } from "./context/AuthContext";
 import BottomNav from "./components/Navbar/BottomNav";
 
@@ -28,6 +29,7 @@ const AnimatedRoutes = () => {
             <Route element={<ProtectedRoute />}>
               <Route path="/" element={<Home category={category} />} />
               <Route path="/courses" element={<Courses />} />
+              <Route path="/live" element={<Live />} />
               <Route
                 path="/category/:id"
                 element={<CourseCategories />}

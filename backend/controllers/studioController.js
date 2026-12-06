@@ -13,6 +13,7 @@ import {
   isLiveLectureEnabled,
 } from "../config/features.js";
 import { isStreamDevMock } from "../services/cloudflareStream.js";
+import { ensureCourseFilesystem } from "../services/studioLectureSlot.js";
 
 const pad2 = (n) => String(n).padStart(2, "0");
 
@@ -154,10 +155,11 @@ const addStudioSection = async (req, res) => {
   const sectionTitle = sanitizeLabel(req.body?.title || "New section");
 
   try {
-    const course = await Course.findByPk(courseId);
-    if (!course?.directory) {
+    let course = await Course.findByPk(courseId);
+    if (!course) {
       return res.status(404).json({ message: "Course not found" });
     }
+    course = await ensureCourseFilesystem(course);
 
     const sectionNum = await nextNumericPrefix(course.directory);
     const sectionDirName = `${pad2(sectionNum)} ${sectionTitle}`;
@@ -184,10 +186,11 @@ const prepareLectureUpload = async (req, res, next) => {
     const sectionId = req.body?.sectionId;
     const lectureTitle = sanitizeLabel(req.body?.title || "Lecture");
 
-    const course = await Course.findByPk(courseId);
-    if (!course?.directory || !fs.existsSync(course.directory)) {
+    let course = await Course.findByPk(courseId);
+    if (!course) {
       return res.status(404).json({ message: "Course not found" });
     }
+    course = await ensureCourseFilesystem(course);
 
     let section = sectionId
       ? await Section.findOne({ where: { id: sectionId, CourseId: course.id } })

@@ -50,6 +50,49 @@ export const assertCourseStaff = (user, course) => {
 };
 
 /**
+ * Ensure a course's on-disk folder exists under the current MEDIA_LIBRARY_PATH.
+ * Railway redeploys without a volume (or after path changes) leave DB rows
+ * pointing at missing directories — recreate them instead of 404 "Course not found".
+ */
+export const ensureCourseFilesystem = async (course) => {
+  if (!course) {
+    const error = new Error("Course not found");
+    error.status = 404;
+    throw error;
+  }
+
+  const folderName =
+    course.originalName ||
+    (course.directory ? path.basename(course.directory) : null) ||
+    `course-${course.id}`;
+  const desiredPath = normalizePath(path.join(MEDIA_LIBRARY_PATH, folderName));
+
+  let workingPath = course.directory ? normalizePath(course.directory) : null;
+  if (!workingPath || !fs.existsSync(workingPath)) {
+    workingPath = desiredPath;
+  }
+
+  await fsp.mkdir(workingPath, { recursive: true });
+
+  const sections = await Section.findAll({
+    where: { CourseId: course.id },
+    order: [["order", "ASC"]],
+  });
+  for (const section of sections) {
+    if (!section.originalName) continue;
+    await fsp.mkdir(path.join(workingPath, section.originalName), {
+      recursive: true,
+    });
+  }
+
+  if (course.directory !== workingPath) {
+    await course.update({ directory: workingPath });
+  }
+
+  return course.reload();
+};
+
+/**
  * Register an empty lecture file under a course section — same placement as
  * Teaching uploads. Used by direct upload and live Go-live.
  */
@@ -60,8 +103,8 @@ export const registerStudioLectureSlot = async ({
   originalFilename,
   user,
 }) => {
-  const course = await Course.findByPk(courseId);
-  if (!course?.directory || !fs.existsSync(course.directory)) {
+  let course = await Course.findByPk(courseId);
+  if (!course) {
     const error = new Error("Course not found");
     error.status = 404;
     throw error;
@@ -71,6 +114,8 @@ export const registerStudioLectureSlot = async ({
     error.status = 403;
     throw error;
   }
+
+  course = await ensureCourseFilesystem(course);
 
   let section = sectionId
     ? await Section.findOne({ where: { id: sectionId, CourseId: course.id } })

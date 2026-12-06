@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { Op } from "sequelize";
 import { isAuthenticated, verifyQueryToken } from "../middleware/owner.js";
 import {
   Category,
@@ -252,6 +253,72 @@ router.get(
     return listActiveLiveSessionsForCourse(req, res, next);
   },
 );
+
+/** Visible live / saving lectures for the Live tab (students + staff). */
+router.get("/live-now", isAuthenticated, async (req, res) => {
+  try {
+    const where = await listVisibleCoursesWhere(req.user);
+    const courses = await Course.findAll({
+      where,
+      attributes: ["id", "cleanedName", "originalName"],
+      include: [
+        {
+          model: Section,
+          as: "sections",
+          attributes: ["id", "cleanedName", "order"],
+          include: [
+            {
+              model: Lecture,
+              as: "lectures",
+              attributes: [
+                "id",
+                "cleanedName",
+                "originalName",
+                "mediaStatus",
+                "publishStatus",
+              ],
+              where: {
+                mediaStatus: { [Op.in]: ["live", "processing"] },
+                publishStatus: "published",
+              },
+              required: true,
+            },
+          ],
+          required: true,
+        },
+      ],
+      order: [
+        [{ model: Section, as: "sections" }, "order", "ASC"],
+        [
+          { model: Section, as: "sections" },
+          { model: Lecture, as: "lectures" },
+          "order",
+          "ASC",
+        ],
+      ],
+    });
+
+    const lectures = [];
+    for (const course of courses) {
+      for (const section of course.sections || []) {
+        for (const lecture of section.lectures || []) {
+          lectures.push({
+            courseId: course.id,
+            courseTitle: course.cleanedName || course.originalName,
+            sectionTitle: section.cleanedName,
+            lectureId: lecture.id,
+            title: lecture.cleanedName || lecture.originalName,
+            mediaStatus: lecture.mediaStatus,
+          });
+        }
+      }
+    }
+    res.json({ lectures });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Could not list live lectures" });
+  }
+});
 
 router.get("/", isAuthenticated, async (req, res) => {
   try {

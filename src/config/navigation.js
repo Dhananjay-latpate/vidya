@@ -8,6 +8,7 @@ export const SCREEN_TITLES = {
   categories: "Categories",
   instructors: "Instructors",
   myZone: "My Zone",
+  live: "Live",
   settings: "Settings",
   login: "Log In",
   player: "Now Playing",
@@ -52,8 +53,8 @@ export const BOTTOM_NAV_ITEMS = [
   {
     id: "live",
     label: "Live",
-    path: "/courses",
-    matchPaths: ["/courses", "/course/play", "/category"],
+    path: "/live",
+    matchPaths: ["/live"],
   },
   {
     id: "settings",
@@ -96,6 +97,7 @@ export const SIDEBAR_SECTIONS = [
 export function resolveTitleFromPath(pathname) {
   if (pathname === "/") return null;
   if (pathname.startsWith("/dashboard")) return SCREEN_TITLES.myZone;
+  if (pathname.startsWith("/live")) return SCREEN_TITLES.live;
   if (pathname.startsWith("/settings")) return SCREEN_TITLES.settings;
   if (pathname.startsWith("/course/play")) return null;
   if (pathname.startsWith("/courses/")) return null;
