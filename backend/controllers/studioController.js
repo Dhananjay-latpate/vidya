@@ -8,7 +8,11 @@ import {
 } from "./courseController.js";
 import { optimizeVideoForStreaming } from "../utils/streamPrepare.js";
 import { markLecturePendingUpload } from "../services/mediaPipeline.js";
-import { isLiveLectureEnabled } from "../config/features.js";
+import {
+  isLiveArchiveToR2Enabled,
+  isLiveLectureEnabled,
+} from "../config/features.js";
+import { isStreamDevMock } from "../services/cloudflareStream.js";
 
 const pad2 = (n) => String(n).padStart(2, "0");
 
@@ -96,6 +100,8 @@ const listStudioCourses = async (_req, res) => {
       mediaRoot: folder.directory,
       features: {
         liveLecture: isLiveLectureEnabled(),
+        streamDevMock: isStreamDevMock(),
+        streamArchiveToR2: isLiveArchiveToR2Enabled(),
       },
     });
   } catch (error) {

@@ -107,6 +107,7 @@ const CourseStudio = () => {
   const [sectionSelections, setSectionSelections] = useState({});
   const [loading, setLoading] = useState(true);
   const [liveLectureEnabled, setLiveLectureEnabled] = useState(false);
+  const [streamDevMock, setStreamDevMock] = useState(false);
   const [liveBusyCourseId, setLiveBusyCourseId] = useState(null);
   const [broadcastInfo, setBroadcastInfo] = useState(null);
   const broadcastPanelRef = useRef(null);
@@ -120,6 +121,7 @@ const CourseStudio = () => {
       setCourses(data.courses || []);
       setMediaRoot(data.mediaRoot || "");
       setLiveLectureEnabled(Boolean(data.features?.liveLecture));
+      setStreamDevMock(Boolean(data.features?.streamDevMock));
     } catch (error) {
       console.error(error);
       setToastType("error");
@@ -511,6 +513,9 @@ const CourseStudio = () => {
         appears in the panel at the bottom of the app.
         {liveLectureEnabled
           ? " Go live uses the same section and title fields as upload."
+          : ""}
+        {liveLectureEnabled && streamDevMock
+          ? " Preview is using Stream mock mode (Simulate live) until Cloudflare Stream is connected."
           : ""}
       </p>
 
