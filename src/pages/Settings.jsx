@@ -65,7 +65,14 @@ const Settings = () => {
                   ? "settings-tab settings-tab--active"
                   : "settings-tab"
               }
-              onClick={() => handleTabChange(tab.id)}
+              onClick={(event) => {
+                handleTabChange(tab.id);
+                event.currentTarget.scrollIntoView({
+                  behavior: "smooth",
+                  inline: "center",
+                  block: "nearest",
+                });
+              }}
             >
               {tab.label}
             </button>

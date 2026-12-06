@@ -946,15 +946,9 @@ body:has(.login-container) {
   flex-wrap: nowrap;
   gap: 0.5rem;
   overflow-x: auto;
-  padding: 0.15rem 0.25rem 0.65rem;
+  padding: 0.15rem 0 0.65rem;
   scrollbar-width: thin;
   -webkit-overflow-scrolling: touch;
-  mask-image: linear-gradient(
-    to right,
-    #000 0%,
-    #000 calc(100% - 1.5rem),
-    transparent 100%
-  );
 }
 
 .settings-tab-bar::-webkit-scrollbar {
@@ -1719,10 +1713,36 @@ body:has(.login-container) {
 .screen-shell--settings .folders-title,
 .screen-shell--settings .users-title,
 .screen-shell--settings .folders-action-group,
-.screen-shell--settings .folders-action-group > div {
-  font-size: 1rem !important;
+.screen-shell--settings .folders-action-group > div,
+.screen-shell--settings .folder-name-div,
+.screen-shell--settings .scan-schedule-label,
+.screen-shell--settings .scan-schedule-next,
+.screen-shell--settings .enrollment-panel label,
+.screen-shell--settings .course-visibility-row {
+  font-size: 0.9375rem !important;
   font-weight: 600;
-  letter-spacing: normal;
+  letter-spacing: normal !important;
+  line-height: 1.4;
+}
+
+.screen-shell--settings .folder-div {
+  width: 100% !important;
+  max-width: 100%;
+  height: auto !important;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  margin-bottom: 0.65rem;
+  background: var(--academy-surface);
+  border: 1px solid var(--academy-border);
+}
+
+.screen-shell--settings .folder-name-div {
+  width: auto !important;
+  flex: 1;
+  margin: 0.5rem 0.75rem !important;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem !important;
+  font-weight: 500 !important;
 }
 
 .screen-shell--settings .folders-action-group {
@@ -1730,17 +1750,35 @@ body:has(.login-container) {
   flex-direction: column;
   gap: 0.65rem;
   margin: 0.75rem 0;
+  width: 100%;
 }
 
 .screen-shell--settings .folders-action-group > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  width: 100% !important;
+  max-width: 100%;
+  height: auto !important;
   min-height: 3rem;
+  margin-right: 0 !important;
   padding: 0.65rem 0.85rem;
   border: 1px solid var(--academy-border);
   border-radius: 0.65rem;
   background: var(--academy-surface);
+  box-sizing: border-box;
+}
+
+.screen-shell--settings .scan-schedule {
+  max-width: 100% !important;
+  font-size: 0.9375rem;
+}
+
+.screen-shell--settings .scan-schedule .scan-schedule-controls select,
+.screen-shell--settings .scan-schedule .scan-schedule-controls input,
+.screen-shell--settings .scan-schedule .scan-schedule-save {
+  height: 2.75rem !important;
+  font-size: 0.9375rem !important;
 }
 
 .screen-shell--settings .scan-trigger-select,
@@ -1867,7 +1905,9 @@ body:has(.login-container) {
 }
 
 .screen-shell--settings .teaching-primary-btn {
-  width: 100%;
+  box-sizing: border-box;
+  width: 100% !important;
+  max-width: 100%;
   text-align: center;
   min-height: 3rem;
   display: flex;
@@ -1875,14 +1915,28 @@ body:has(.login-container) {
   justify-content: center;
   border-radius: 0.5rem;
   font-size: 1rem;
+  padding: 0.65rem 0.85rem !important;
 }
 
 .screen-shell--settings .teaching-upload-label {
-  width: 100%;
+  display: block;
+  box-sizing: border-box;
+  width: 100% !important;
+  max-width: 100%;
+  margin: 0;
 }
 
 .screen-shell--settings .teaching-upload-label .teaching-primary-btn {
   background: var(--academy-blue);
+  width: 100% !important;
+}
+
+.screen-shell--settings .teaching-course-body,
+.screen-shell--settings .teaching-create-card,
+.screen-shell--settings .teaching-course-details {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 /* ——— Admin user directory ——— */
