@@ -239,7 +239,7 @@ const Dashboard = () => {
   } else {
     return (
       <>
-        <PreNav name={"Dashboard"} />
+        <PreNav name="My Zone" />
         {showToast && (
           <Toast
             message={toastMessage}
@@ -249,10 +249,10 @@ const Dashboard = () => {
           />
         )}
         <motion.div
-          initial={{ opacity: 0, x: -200 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: 200 }}
-          className="inner-container"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -12 }}
+          className="inner-container dashboard-shell"
         >
           <div className="welcome-streak">
             <div className="welcome">
@@ -260,16 +260,27 @@ const Dashboard = () => {
               <div className="student-name">{user.username}</div>
             </div>
             <div className="streak">
-              <div className="hrs-this-week">
-                <TimeFive />{" "}
-                {dashboardData?.weeklyWatchTime.totalWatchTimeFormatted} this
-                week
+              <div className="dashboard-stat-chip dashboard-stat-chip--time">
+                <TimeFive />
+                <div className="dashboard-stat-copy">
+                  <span className="dashboard-stat-value">
+                    {dashboardData?.weeklyWatchTime.totalWatchTimeFormatted}
+                  </span>
+                  <span className="dashboard-stat-label">this week</span>
+                </div>
               </div>
-              <div className="streak-days">
-                <FlagAltSolid />{" "}
-                {dashboardData?.watchStreak === 1
-                  ? dashboardData?.watchStreak + " day streak!"
-                  : dashboardData?.watchStreak + " days streak!"}
+              <div className="dashboard-stat-chip dashboard-stat-chip--streak">
+                <FlagAltSolid />
+                <div className="dashboard-stat-copy">
+                  <span className="dashboard-stat-value">
+                    {dashboardData?.watchStreak ?? 0}
+                  </span>
+                  <span className="dashboard-stat-label">
+                    {dashboardData?.watchStreak === 1
+                      ? "day streak"
+                      : "days streak"}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -310,24 +321,31 @@ const Dashboard = () => {
               <div className="quick-stats-data-wrap">
                 <div className="quick-stats-data">
                   <BookContent />
-                  Completed Courses
+                  <span>Completed Courses</span>
                 </div>
-                {dashboardData?.courseCompletionStats.completedCourses}/
-                {dashboardData?.courseCompletionStats.totalCourses}
+                <span className="quick-stats-value">
+                  {dashboardData?.courseCompletionStats.completedCourses}/
+                  {dashboardData?.courseCompletionStats.totalCourses}
+                </span>
               </div>
               <div className="quick-stats-data-wrap">
                 <div className="quick-stats-data">
                   <Play />
-                  Currently Watching
+                  <span>Currently Watching</span>
                 </div>
-                {dashboardData?.courseCompletionStats.currentlyWatching} Courses
+                <span className="quick-stats-value">
+                  {dashboardData?.courseCompletionStats.currentlyWatching}{" "}
+                  Courses
+                </span>
               </div>
               <div className="quick-stats-data-wrap">
                 <div className="quick-stats-data">
                   <Bookmark />
-                  Bookmark
+                  <span>Bookmarks</span>
                 </div>
-                {dashboardData?.tagsAndBookmarks.bookmark.length} Lectures
+                <span className="quick-stats-value">
+                  {dashboardData?.tagsAndBookmarks.bookmark.length} Lectures
+                </span>
               </div>
             </div>
           </div>

@@ -464,6 +464,263 @@ body:has(.login-container) {
   height: 1.25rem;
 }
 
+/* ——— Dashboard / My Zone ——— */
+
+.dashboard-shell {
+  margin: 0;
+  padding-bottom: calc(var(--academy-bottom-nav-height) + 0.5rem);
+}
+
+.dashboard-shell .welcome-streak {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.dashboard-shell .welcome-heading {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--academy-text);
+}
+
+.dashboard-shell .student-name {
+  font-size: 1.0625rem;
+  opacity: 1;
+  color: var(--academy-text-muted);
+  margin-top: 0.25rem;
+}
+
+.dashboard-shell .streak {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.dashboard-stat-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  background: var(--academy-bg);
+  border: 1px solid var(--academy-border);
+  border-radius: 0.75rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.dashboard-stat-chip svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+}
+
+.dashboard-stat-chip--time svg {
+  fill: var(--academy-red);
+}
+
+.dashboard-stat-chip--streak svg {
+  fill: #00a6a6;
+}
+
+.dashboard-stat-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.dashboard-stat-value {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--academy-text);
+  line-height: 1.2;
+}
+
+.dashboard-stat-label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--academy-text-muted);
+  line-height: 1.25;
+}
+
+.dashboard-shell .current-progress-quick-stats {
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.dashboard-shell .current-progress-quick-stats > div {
+  width: 100%;
+  background: var(--academy-bg);
+  border: 1px solid var(--academy-border);
+  border-radius: 0.75rem;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  margin: 0;
+}
+
+.dashboard-shell .current-progress-name,
+.dashboard-shell .quick-stats-name,
+.dashboard-shell .bookmark-name,
+.dashboard-shell .tag-name {
+  font-size: 1.125rem;
+  font-weight: 700;
+  margin: 1rem 1rem 0.5rem;
+}
+
+.dashboard-shell .current-progress-categories-wrap {
+  margin: 0.75rem 1rem 0.35rem;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.dashboard-shell .current-progress-categories-name {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  flex: 1;
+}
+
+.dashboard-shell .current-progress-categories-percentage {
+  font-size: 1rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dashboard-shell .current-progress-bar {
+  height: 0.35rem;
+  margin: 0 1rem 1rem;
+  background: var(--academy-border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.dashboard-shell .current-progress-bar-filled {
+  height: 100%;
+  background: var(--academy-blue);
+  border-radius: 999px;
+}
+
+.dashboard-shell .quick-stats-data-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-top: 1px solid var(--academy-border);
+}
+
+.dashboard-shell .quick-stats-data-wrap:first-of-type {
+  border-top: none;
+  padding-top: 0.25rem;
+}
+
+.dashboard-shell .quick-stats-data {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--academy-text);
+  flex: 1;
+  min-width: 0;
+}
+
+.dashboard-shell .quick-stats-data svg {
+  width: 1.375rem;
+  height: 1.375rem;
+  flex-shrink: 0;
+}
+
+.dashboard-shell .quick-stats-value {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--academy-text);
+  white-space: nowrap;
+  text-align: right;
+}
+
+.dashboard-shell .watch-time-analytics {
+  flex-direction: column;
+  background: var(--academy-bg);
+  border: 1px solid var(--academy-border);
+  border-radius: 0.75rem;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+}
+
+.dashboard-shell .watch-time-analytics-graph,
+.dashboard-shell .watch-time-analytics-categories {
+  width: 100%;
+}
+
+.dashboard-shell .watch-time-title {
+  font-size: 1.125rem;
+  margin-top: 1rem;
+}
+
+.dashboard-shell .watch-time-details,
+.dashboard-shell .watch-time-category-details {
+  font-size: 0.9375rem;
+  margin-bottom: 0.5rem;
+}
+
+.dashboard-shell .graph-div-wrap {
+  height: 10rem;
+}
+
+.dashboard-shell .graph-bar {
+  width: 1.75rem !important;
+}
+
+.dashboard-shell .graph-day,
+.dashboard-shell .graph-hour {
+  font-size: 0.75rem;
+}
+
+.dashboard-shell .bookmark-tags {
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.dashboard-shell .bookmark,
+.dashboard-shell .tags {
+  width: 100%;
+  background: var(--academy-bg);
+  border: 1px solid var(--academy-border);
+  border-radius: 0.75rem;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  margin: 0;
+}
+
+.dashboard-shell .bookmarks,
+.dashboard-shell .tag-content {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 1rem;
+  margin: 0;
+  border-top: 1px solid var(--academy-border);
+  font-size: 1rem;
+}
+
+.dashboard-shell .bookmark-title,
+.dashboard-shell .tag-content-title {
+  font-size: 1rem;
+  font-weight: 600;
+  flex: 1 1 100%;
+}
+
+.dashboard-shell .tag-tab {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0 1rem 0.75rem;
+}
+
+.dashboard-shell .tag-tab > div {
+  font-size: 0.9375rem;
+  padding: 0.45rem 0.85rem;
+}
+
 @media screen and (max-width: 845px) {
   /* Legacy style.css sets html to 8–10px on phones; restore readable mobile scale */
   html {
@@ -639,6 +896,44 @@ body:has(.login-container) {
   .glass-button {
     font-size: 1.0625rem;
     min-height: 3rem;
+  }
+
+  .dashboard-shell .welcome-heading {
+    font-size: 1.625rem;
+  }
+
+  .dashboard-shell .student-name {
+    font-size: 1.125rem;
+  }
+
+  .dashboard-stat-value {
+    font-size: 1.125rem;
+  }
+
+  .dashboard-stat-label {
+    font-size: 0.875rem;
+  }
+
+  .dashboard-shell .quick-stats-data,
+  .dashboard-shell .quick-stats-value {
+    font-size: 1.0625rem;
+  }
+
+  .pre-nav-name {
+    font-size: 1.125rem !important;
+    max-width: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pre-nav .search-bar {
+    display: none;
+  }
+
+  .pre-nav .profile svg {
+    width: 1.625rem;
+    height: 1.625rem;
   }
 }
 
