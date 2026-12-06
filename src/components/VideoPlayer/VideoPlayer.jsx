@@ -528,6 +528,7 @@ const VideoPlayer = ({
     resolvedQuality: "direct",
     startOffset: 0,
     qualities: [],
+    liveStatusMessage: null,
   });
 
   const stateRef = useRef(state);
@@ -654,6 +655,33 @@ const VideoPlayer = ({
         if (cancelled) return;
 
         const grant = grantResponse.data;
+        if (grant?.mode === "live-pending" || grant?.mode === "live-hls") {
+          setState((prev) => ({
+            ...prev,
+            videoSrc: "",
+            qualities: [],
+            quality: grant.mode === "live-hls" ? "live" : "waiting",
+            resolvedQuality: grant.mode === "live-hls" ? "live" : "waiting",
+            liveStatusMessage:
+              grant.message ||
+              (grant.mode === "live-hls"
+                ? "Live stream"
+                : "Waiting for live lecture…"),
+          }));
+          return;
+        }
+        if (grant?.mode === "stream-vod") {
+          setState((prev) => ({
+            ...prev,
+            videoSrc: "",
+            qualities: [],
+            quality: "stream",
+            resolvedQuality: "stream",
+            liveStatusMessage:
+              grant.message || "Stream recording ready (playback in phase L1)",
+          }));
+          return;
+        }
         if (
           grant?.mode === "hls-cdn" ||
           grant?.mode === "hls-signed" ||
@@ -1386,6 +1414,11 @@ const VideoPlayer = ({
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
     >
+      {state.liveStatusMessage ? (
+        <div className="video-live-status" role="status">
+          {state.liveStatusMessage}
+        </div>
+      ) : null}
       <video
         ref={videoRef}
         src={streamSrc}

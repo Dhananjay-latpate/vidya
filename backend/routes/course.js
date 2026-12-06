@@ -37,6 +37,7 @@ import {
 } from "../services/entitlement.js";
 import { requireLecturePlayback } from "../middleware/entitlement.js";
 import { issuePlaybackGrant } from "../services/playbackGrant.js";
+import { listActiveLiveSessionsForCourse } from "../services/liveSessionService.js";
 const router = Router();
 
 const filterCourseSyllabus = (courseData, user) => {
@@ -222,6 +223,18 @@ router.post("/playback/grant", isAuthenticated, async (req, res) => {
     res.status(status).json({ message: error.message || "Playback denied" });
   }
 });
+
+router.get(
+  "/live-sessions/active",
+  isAuthenticated,
+  async (req, res, next) => {
+    req.params.courseId = req.query.courseId;
+    if (!req.params.courseId) {
+      return res.status(400).json({ message: "courseId is required" });
+    }
+    return listActiveLiveSessionsForCourse(req, res, next);
+  },
+);
 
 router.get("/", isAuthenticated, async (req, res) => {
   try {

@@ -296,16 +296,19 @@ Use from:
 
 ### 6.3 Phase L0 — Data model + UI shell (no Stream calls required)
 
-| Work | Files (expected) |
-| --- | --- |
-| `mediaStatus` allow `live` | `Lecture` model + `platformSchema.js` + entitlement “playable while live” |
-| `LiveSession` model | `backend/models/LiveSession.js`, associate Course/Section/Lecture/User |
-| Feature flag | `backend/config/features.js`, `.env.example` |
-| Studio UI | `CourseStudio.jsx`: section + title + **Go live** (mirrors upload fields) |
-| Player chrome | `VideoPlayer.jsx`: badges Live / Saving… / Replay (stub grant) |
-| Routes stubs | `backend/routes/studio.js`, `liveSessionController.js` returning 501 if Stream unset |
+**Status: implemented on branch** (enable with `FEATURE_LIVE_LECTURE=true`).
 
-**Acceptance:** Teacher can create a “live” lecture slot in the correct course/section/title; students see it listed; no broadcast yet.
+| Work | Files |
+| --- | --- |
+| Shared placement helper | `backend/services/studioLectureSlot.js` (used by upload + live) |
+| `mediaStatus` allow `live` | `entitlement.js` treats `live` / `processing` as student-visible |
+| `LiveSession` model | `backend/models/LiveSession.js` + associations in `models/index.js` |
+| Feature flag | `FEATURE_LIVE_LECTURE`, `.env.example` |
+| Studio UI | `CourseStudio.jsx`: **Go live** beside upload (same section + title) |
+| Player chrome | `VideoPlayer.jsx`: `live-pending` / `live-hls` / `stream-vod` status banner |
+| Routes | `POST .../live-sessions`, broadcast/end/cancel; grant modes stubbed for L1 |
+
+**Acceptance:** Teacher can create a “live” lecture slot in the correct course/section/title; students see it listed; broadcast credentials wait for L1 / Stream env.
 
 ### 6.4 Phase L1 — Stream Live MVP (core seamless path)
 

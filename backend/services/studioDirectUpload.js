@@ -1,15 +1,10 @@
-import path from "path";
 import fs, { promises as fsp } from "fs";
 import {
   Course,
-  CourseFolder,
   Lecture,
   Section,
 } from "../models/index.js";
-import { MEDIA_LIBRARY_PATH } from "../config/path.js";
-import { normalizePath, syncCourseDirectory } from "../controllers/courseController.js";
 import { isObjectStorageEnabled } from "../config/features.js";
-import { isCourseOwner } from "./entitlement.js";
 import {
   createMultipartUpload,
   getPresignedUploadPartUrl,
@@ -18,10 +13,16 @@ import {
 } from "../utils/objectStorage.js";
 import { markLecturePendingById } from "./mediaPipeline.js";
 import {
+  syncCourseDirectory,
   updateSectionDuration,
   updateCourseDuration,
 } from "../controllers/courseController.js";
 import { MIN_MEDIA_PROBE_BYTES } from "../utils/transcode.js";
+import {
+  assertCourseStaff,
+  ensureStudioCourseFolder,
+  registerStudioLectureSlot,
+} from "./studioLectureSlot.js";
 
 const CANCELLABLE_MEDIA = new Set([
   "uploading",
@@ -30,88 +31,7 @@ const CANCELLABLE_MEDIA = new Set([
   "failed",
 ]);
 
-const pad2 = (n) => String(n).padStart(2, "0");
 const DEFAULT_PART_BYTES = 8 * 1024 * 1024;
-
-const sanitizeLabel = (name) =>
-  String(name || "Untitled")
-    .replace(/[/\\<>:"|?*]/g, "")
-    .trim()
-    .slice(0, 120) || "Untitled";
-
-const nextLectureNumber = async (sectionPath) => {
-  const entries = await fsp.readdir(sectionPath, { withFileTypes: true });
-  let max = 0;
-  for (const entry of entries) {
-    if (entry.isDirectory()) continue;
-    const match = entry.name.match(/^(\d+)/);
-    if (match) max = Math.max(max, parseInt(match[1], 10));
-  }
-  return max + 1;
-};
-
-const ensureStudioCourseFolder = async () => {
-  const directory = normalizePath(MEDIA_LIBRARY_PATH);
-  await fsp.mkdir(directory, { recursive: true });
-  let folder = await CourseFolder.findOne({ where: { directory } });
-  if (!folder) {
-    const stats = await fsp.stat(directory);
-    folder = await CourseFolder.create({
-      directory,
-      lastModified: stats.mtime,
-      lastChecked: new Date(),
-    });
-  }
-  return folder;
-};
-
-const assertCourseStaff = (user, course) => {
-  if (user?.role === "admin") return true;
-  return isCourseOwner(user, course);
-};
-
-const resolveUploadTarget = async (courseId, body, user) => {
-  const course = await Course.findByPk(courseId);
-  if (!course?.directory || !fs.existsSync(course.directory)) {
-    const error = new Error("Course not found");
-    error.status = 404;
-    throw error;
-  }
-  if (!assertCourseStaff(user, course)) {
-    const error = new Error("Not allowed");
-    error.status = 403;
-    throw error;
-  }
-
-  const sectionId = body?.sectionId;
-  let section = sectionId
-    ? await Section.findOne({ where: { id: sectionId, CourseId: course.id } })
-    : await Section.findOne({
-        where: { CourseId: course.id },
-        order: [["order", "ASC"]],
-      });
-
-  if (!section) {
-    const error = new Error(
-      "Add at least one section before uploading lectures",
-    );
-    error.status = 400;
-    throw error;
-  }
-
-  const sectionPath = path.join(course.directory, section.originalName);
-  await fsp.mkdir(sectionPath, { recursive: true });
-
-  const lectureTitle = sanitizeLabel(body?.title || "Lecture");
-  const lectureNum = await nextLectureNumber(sectionPath);
-  const originalName = String(body?.originalFilename || "").toLowerCase();
-  const extMatch = originalName.match(/\.(mp4|mkv|avi|mov|webm)$/);
-  const safeExt = extMatch ? `.${extMatch[1]}` : ".mp4";
-  const filename = `${pad2(lectureNum)} ${lectureTitle}${safeExt}`;
-  const savedPath = path.join(sectionPath, filename);
-
-  return { course, section, savedPath, filename, safeExt, lectureTitle };
-};
 
 const masterObjectKey = (lectureId, ext) =>
   `lectures/${lectureId}/master${ext || ".mp4"}`;
@@ -132,27 +52,16 @@ export const initStudioDirectUpload = async (req, res) => {
     );
     const partCount = Math.max(1, Math.ceil(fileSize / partSize));
 
-    const target = await resolveUploadTarget(
-      req.params.courseId,
-      req.body,
-      req.user,
-    );
+    const slot = await registerStudioLectureSlot({
+      courseId: req.params.courseId,
+      sectionId: req.body?.sectionId,
+      title: req.body?.title || "Lecture",
+      originalFilename: req.body?.originalFilename,
+      user: req.user,
+    });
 
-    await fsp.writeFile(target.savedPath, Buffer.alloc(0));
-
-    const folder = await ensureStudioCourseFolder();
-    await syncCourseDirectory(target.course.directory, folder.id);
-
-    const lecture = await Lecture.findOne({ where: { path: target.savedPath } });
-    if (!lecture) {
-      return res
-        .status(500)
-        .json({ message: "Could not register lecture in catalog" });
-    }
-
-    const objectKey = masterObjectKey(lecture.id, target.safeExt);
-    const contentType =
-      req.body?.contentType || "video/mp4";
+    const objectKey = masterObjectKey(slot.lecture.id, slot.safeExt);
+    const contentType = req.body?.contentType || "video/mp4";
 
     const uploadId = await createMultipartUpload(objectKey, contentType);
 
@@ -168,7 +77,7 @@ export const initStudioDirectUpload = async (req, res) => {
       }),
     );
 
-    await lecture.update({
+    await slot.lecture.update({
       mediaStatus: "uploading",
       storageProvider: "s3",
       objectKey,
@@ -178,7 +87,7 @@ export const initStudioDirectUpload = async (req, res) => {
 
     res.status(201).json({
       mode: "r2-multipart",
-      lectureId: lecture.id,
+      lectureId: slot.lecture.id,
       objectKey,
       uploadId,
       partSize,

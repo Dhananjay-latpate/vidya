@@ -20,6 +20,8 @@ const mediaBadgeClass = (status) => {
       return "teaching-badge teaching-badge--pending";
     case "uploading":
       return "teaching-badge teaching-badge--uploading";
+    case "live":
+      return "teaching-badge teaching-badge--live";
     case "failed":
       return "teaching-badge teaching-badge--failed";
     default:
@@ -37,6 +39,8 @@ const mediaBadgeLabel = (status) => {
       return "Queued";
     case "uploading":
       return "Uploading";
+    case "live":
+      return "Live";
     case "failed":
       return "Failed";
     default:
@@ -48,10 +52,12 @@ const canRetryMedia = (status) =>
   status === "failed" || status === "pending";
 
 const isLocalDiskLecture = (lecture) =>
+  lecture?.storageProvider !== "stream" &&
   !lecture?.hlsManifestKey &&
   lecture?.mediaStatus !== "uploading" &&
   lecture?.mediaStatus !== "pending" &&
-  lecture?.mediaStatus !== "processing";
+  lecture?.mediaStatus !== "processing" &&
+  lecture?.mediaStatus !== "live";
 
 const countLocalDiskLectures = (course) =>
   course.sections?.reduce(
@@ -75,6 +81,9 @@ const CourseStudio = () => {
   const [lectureTitle, setLectureTitle] = useState("Lecture");
   const [sectionSelections, setSectionSelections] = useState({});
   const [loading, setLoading] = useState(true);
+  const [liveLectureEnabled, setLiveLectureEnabled] = useState(false);
+  const [liveBusyCourseId, setLiveBusyCourseId] = useState(null);
+  const [broadcastInfo, setBroadcastInfo] = useState(null);
 
   const refreshCourses = async () => {
     setLoading(true);
@@ -84,6 +93,7 @@ const CourseStudio = () => {
       });
       setCourses(data.courses || []);
       setMediaRoot(data.mediaRoot || "");
+      setLiveLectureEnabled(Boolean(data.features?.liveLecture));
     } catch (error) {
       console.error(error);
       setToastType("error");
@@ -105,7 +115,7 @@ const CourseStudio = () => {
     const catalogBusy = courses.some((course) =>
       course.sections?.some((section) =>
         section.lectures?.some((lecture) =>
-          ["uploading", "pending", "processing", "failed"].includes(
+          ["uploading", "pending", "processing", "failed", "live"].includes(
             lecture.mediaStatus,
           ),
         ),
@@ -257,6 +267,90 @@ const CourseStudio = () => {
       });
   };
 
+  const startLiveLecture = async (courseId) => {
+    const course = courses.find((row) => row.id === courseId);
+    const sectionId =
+      sectionSelections[courseId] || course?.sections?.[0]?.id;
+    if (!sectionId) {
+      setToastType("error");
+      setToastMessage("Add at least one section before going live");
+      setShowToast(true);
+      return;
+    }
+    if (!lectureTitle.trim()) {
+      setToastType("error");
+      setToastMessage("Lecture title is required");
+      setShowToast(true);
+      return;
+    }
+
+    setLiveBusyCourseId(courseId);
+    try {
+      const { data } = await axios.post(
+        `/api/studio/courses/${courseId}/live-sessions`,
+        {
+          sectionId,
+          title: lectureTitle.trim(),
+        },
+        { withCredentials: true },
+      );
+      setBroadcastInfo(data);
+      setToastType("success");
+      setToastMessage(
+        data.message ||
+          "Live lecture slot created in this course with your title",
+      );
+      setShowToast(true);
+      await refreshCourses();
+    } catch (error) {
+      setToastType("error");
+      setToastMessage(
+        error.response?.data?.message || "Could not start live lecture",
+      );
+      setShowToast(true);
+    } finally {
+      setLiveBusyCourseId(null);
+    }
+  };
+
+  const endBroadcastSession = async () => {
+    if (!broadcastInfo?.liveSessionId) return;
+    try {
+      await axios.post(
+        `/api/studio/live-sessions/${broadcastInfo.liveSessionId}/end`,
+        {},
+        { withCredentials: true },
+      );
+      setBroadcastInfo(null);
+      await refreshCourses();
+    } catch (error) {
+      setToastType("error");
+      setToastMessage(
+        error.response?.data?.message || "Could not end live session",
+      );
+      setShowToast(true);
+    }
+  };
+
+  const cancelBroadcastSession = async () => {
+    if (!broadcastInfo?.liveSessionId) return;
+    try {
+      await axios.post(
+        `/api/studio/live-sessions/${broadcastInfo.liveSessionId}/cancel`,
+        {},
+        { withCredentials: true },
+      );
+      setBroadcastInfo(null);
+      await refreshCourses();
+    } catch (error) {
+      setToastType("error");
+      setToastMessage(
+        error.response?.data?.message || "Could not cancel live session",
+      );
+      setShowToast(true);
+    }
+  };
+
   return (
     <div className="settings-content">
       {showToast && (
@@ -267,12 +361,52 @@ const CourseStudio = () => {
           onClose={() => setShowToast(false)}
         />
       )}
+      {broadcastInfo ? (
+        <div className="teaching-broadcast-panel" role="dialog" aria-label="Live broadcast">
+          <div className="teaching-broadcast-panel-title">Live lecture slot</div>
+          <p className="teaching-hint">
+            Title <strong>{broadcastInfo.title}</strong> is registered in this
+            course. Phase L1 will show OBS RTMPS credentials here.
+          </p>
+          <p className="teaching-hint">{broadcastInfo.message}</p>
+          <div className="teaching-broadcast-actions">
+            <motion.button
+              type="button"
+              className="teaching-retry-btn"
+              whileTap={{ scale: 0.97 }}
+              onClick={endBroadcastSession}
+            >
+              End / save lecture
+            </motion.button>
+            <motion.button
+              type="button"
+              className="teaching-retry-btn"
+              whileTap={{ scale: 0.97 }}
+              onClick={cancelBroadcastSession}
+            >
+              Cancel slot
+            </motion.button>
+            <motion.button
+              type="button"
+              className="teaching-retry-btn"
+              whileTap={{ scale: 0.97 }}
+              onClick={() => setBroadcastInfo(null)}
+            >
+              Close
+            </motion.button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="settings-title">Teaching — Add courses</div>
       <p className="teaching-hint">
         Create courses here and upload video files. New uploads go to
         Cloudflare R2 when configured — the bottom panel shows cloud upload %,
         then encoding. You can leave Teaching while that runs. Students see
         published lectures automatically once processing finishes.
+        {liveLectureEnabled
+          ? " Go live uses the same course, section, and title fields and creates the lecture slot immediately."
+          : ""}
         {mediaRoot ? (
           <>
             {" "}
@@ -376,23 +510,38 @@ const CourseStudio = () => {
                   onChange={(e) => setLectureTitle(e.target.value)}
                 />
               </label>
-              <label className="teaching-upload-label">
-                <span className="teaching-primary-btn">
-                  {activeUploads.some((job) => job.courseId === course.id)
-                    ? "Upload in progress…"
-                    : "Upload video lecture"}
-                </span>
-                <input
-                  type="file"
-                  accept="video/*,.mp4,.mkv,.mov,.avi,.webm"
-                  hidden
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) uploadLecture(course.id, file);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
+              <div className="teaching-action-row">
+                <label className="teaching-upload-label">
+                  <span className="teaching-primary-btn">
+                    {activeUploads.some((job) => job.courseId === course.id)
+                      ? "Upload in progress…"
+                      : "Upload video lecture"}
+                  </span>
+                  <input
+                    type="file"
+                    accept="video/*,.mp4,.mkv,.mov,.avi,.webm"
+                    hidden
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) uploadLecture(course.id, file);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                {liveLectureEnabled ? (
+                  <motion.button
+                    type="button"
+                    className="teaching-live-btn"
+                    whileTap={{ scale: 0.97 }}
+                    disabled={liveBusyCourseId === course.id}
+                    onClick={() => startLiveLecture(course.id)}
+                  >
+                    {liveBusyCourseId === course.id
+                      ? "Creating live slot…"
+                      : "Go live"}
+                  </motion.button>
+                ) : null}
+              </div>
 
               {course.sections?.some((section) => section.lectures?.length) ? (
                 <div className="teaching-lecture-list">
@@ -413,7 +562,11 @@ const CourseStudio = () => {
                               Draft
                             </span>
                           ) : null}
-                          {isLocalDiskLecture(lecture) ? (
+                          {lecture.storageProvider === "stream" ? (
+                            <span className="teaching-badge teaching-badge--cloud">
+                              Stream Live
+                            </span>
+                          ) : isLocalDiskLecture(lecture) ? (
                             <span className="teaching-badge teaching-badge--local">
                               Local disk
                             </span>
