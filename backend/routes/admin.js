@@ -12,6 +12,7 @@ import {
   createCategory,
   createUser,
   getAdminData,
+  listUsersPaginated,
   createInstructor,
   uploadImageInstructor,
   addCourseFolder,
@@ -91,6 +92,7 @@ router.post("/scan/schedule", isAdmin, async (req, res) => {
 });
 router.post("/add-user", isAdmin, createUser);
 router.get("/admin", isAdmin, getAdminData);
+router.get("/users", isAdmin, listUsersPaginated);
 router.post("/category", isAdmin, createCategory);
 router.post("/instructor", isAdmin, createInstructor);
 router.post("/form/course", isAdmin, upload.single("file"), uploadImageCourse);

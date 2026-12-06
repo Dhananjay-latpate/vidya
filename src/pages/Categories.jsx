@@ -1,4 +1,5 @@
 import PreNav from "../components/Navbar/PreNav";
+import { SCREEN_TITLES } from "../config/navigation.js";
 import CategoriesInfo from "../components/Cards/CategoriesInfo";
 import { useEffect, useState } from "react";
 import axios from "../api/axiosInstance";
@@ -26,9 +27,10 @@ const Categories = () => {
           withCredentials: true,
         });
         setCategoriesList(data);
-        setLoading(false);
       } catch (error) {
         console.error(error);
+      } finally {
+        setLoading(false);
       }
     };
     fetchCategory();
@@ -77,11 +79,11 @@ const Categories = () => {
           onClose={() => setShowToast(false)}
         />
       )}
-      <PreNav name={"Categories"} />
+      <PreNav name={SCREEN_TITLES.categories} />
 
       {loading && <Loader />}
       {!loading && (
-        <div className="categories-container">
+        <div className="categories-container screen-shell screen-shell--categories">
           {isAdmin && (
             <div className="categories" onClick={() => setIsModalOpen(true)}>
               <div className="new-category">
@@ -125,20 +127,27 @@ const Categories = () => {
               </div>
             </div>
           )}
-          {categoriesList.map((e) => (
-            <CategoriesInfo
-              name={e.category}
-              categoryId={e.id}
-              setCategoriesList={setCategoriesList}
-              setCategoryNeedsUpdate={setCategoryNeedsUpdate}
-              categoryNeedsUpdate={categoryNeedsUpdate}
-              setShowToast={setShowToast}
-              setToastMessage={setToastMessage}
-              setToastType={setToastType}
-              key={e.id}
-              isAdmin={isAdmin}
-            />
-          ))}
+          {categoriesList.length === 0 ? (
+            <p className="catalog-empty-hint">
+              No categories yet
+              {isAdmin ? " — use Add New Category to create one." : "."}
+            </p>
+          ) : (
+            categoriesList.map((e) => (
+              <CategoriesInfo
+                name={e.category}
+                categoryId={e.id}
+                setCategoriesList={setCategoriesList}
+                setCategoryNeedsUpdate={setCategoryNeedsUpdate}
+                categoryNeedsUpdate={categoryNeedsUpdate}
+                setShowToast={setShowToast}
+                setToastMessage={setToastMessage}
+                setToastType={setToastType}
+                key={e.id}
+                isAdmin={isAdmin}
+              />
+            ))
+          )}
         </div>
       )}
     </>

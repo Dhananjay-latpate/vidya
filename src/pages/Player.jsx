@@ -623,6 +623,13 @@ const Player = () => {
   }
 
   const activeSource = lectureDictionary?.[nowPlaying]?.url || null;
+  const lectureCount = lectureDictionary
+    ? Object.keys(lectureDictionary).length
+    : 0;
+  const progressLabel =
+    lectureCount > 0
+      ? `${Math.round((completedLectures.size / lectureCount) * 100)}%`
+      : "0%";
 
   return (
     <>
@@ -634,18 +641,23 @@ const Player = () => {
           onClose={() => setShowToast(false)}
         />
       )}
-      <PreNav
-        name={courseData?.cleanedName}
-        progress={(completedLectures.size / totalLectures).toFixed(2) + "%"}
-      />
+      <PreNav name={courseData?.cleanedName} progress={progressLabel} />
       <motion.div
         initial={{ opacity: 0, x: -200 }}
         animate={{ opacity: 1, x: 0 }}
         exit={{ opacity: 0, x: 200 }}
         className="player-container"
       >
-        {lectureDictionary[nowPlaying]?.type &&
-        lectureDictionary[nowPlaying]?.type === "video" ? (
+        {lectureCount === 0 ? (
+          <div className="player-empty-state">
+            <h2 className="player-empty-title">No lectures yet</h2>
+            <p className="player-empty-copy">
+              This course has no playable content. Add lectures in Teaching, or
+              pick another course.
+            </p>
+          </div>
+        ) : lectureDictionary[nowPlaying]?.type &&
+          lectureDictionary[nowPlaying]?.type === "video" ? (
           <VideoPlayer
             videoSource={activeSource}
             initialVideoProgress={initialVideoProgress}

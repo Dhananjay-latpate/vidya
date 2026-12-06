@@ -1,4 +1,5 @@
 import PreNav from "../components/Navbar/PreNav";
+import { SCREEN_TITLES } from "../config/navigation.js";
 import InstructorInfo from "../components/Cards/InstructorInfo";
 import { useEffect, useState } from "react";
 import axios from "../api/axiosInstance";
@@ -26,9 +27,10 @@ const Instructor = () => {
           withCredentials: true,
         });
         setInstructors(data);
-        setIsLoading(false);
       } catch (error) {
         console.error(error);
+      } finally {
+        setIsLoading(false);
       }
     };
     fetchInstructor();
@@ -79,11 +81,11 @@ const Instructor = () => {
           onClose={() => setShowToast(false)}
         />
       )}
-      <PreNav name={"INSTRUCTOR"} />
+      <PreNav name={SCREEN_TITLES.instructors} />
       {isLoading && <Loader />}
 
       {!isLoading && (
-        <div className="instructor-container">
+        <div className="instructor-container screen-shell screen-shell--instructors">
           {isAdmin && (
             <div className="instructor-card">
               <div
@@ -133,20 +135,27 @@ const Instructor = () => {
               </div>
             </div>
           )}
-          {instructors.map((data) => (
-            <InstructorInfo
-              data={data}
-              key={data.id}
-              setInstructors={setInstructors}
-              isAdmin={isAdmin}
-              setShowToast={setShowToast}
-              showToast={showToast}
-              setToastMessage={setToastMessage}
-              toastMessage={toastMessage}
-              setToastType={setToastType}
-              toastType={toastType}
-            />
-          ))}
+          {instructors.length === 0 ? (
+            <p className="catalog-empty-hint">
+              No instructors yet
+              {isAdmin ? " — use Add New Instructor to create one." : "."}
+            </p>
+          ) : (
+            instructors.map((data) => (
+              <InstructorInfo
+                data={data}
+                key={data.id}
+                setInstructors={setInstructors}
+                isAdmin={isAdmin}
+                setShowToast={setShowToast}
+                showToast={showToast}
+                setToastMessage={setToastMessage}
+                toastMessage={toastMessage}
+                setToastType={setToastType}
+                toastType={toastType}
+              />
+            ))
+          )}
         </div>
       )}
     </div>

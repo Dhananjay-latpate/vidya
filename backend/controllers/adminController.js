@@ -59,6 +59,34 @@ const removeUser = async (req, res) => {
     res.status(500).send("Internal server error");
   }
 };
+const listUsersPaginated = async (req, res) => {
+  const page = Math.max(1, parseInt(String(req.query.page), 10) || 1);
+  const limit = Math.min(
+    50,
+    Math.max(5, parseInt(String(req.query.limit), 10) || 15),
+  );
+  const offset = (page - 1) * limit;
+
+  try {
+    const { count, rows } = await User.findAndCountAll({
+      attributes: ["id", "username", "role"],
+      order: [["username", "ASC"]],
+      limit,
+      offset,
+    });
+    res.status(200).json({
+      users: rows,
+      total: count,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(count / limit)),
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
+
 const getAdminData = async (req, res) => {
   try {
     const [users, folders, courses] = await Promise.all([
@@ -78,4 +106,11 @@ const getAdminData = async (req, res) => {
     res.status(500).send("Internal server error");
   }
 };
-export { createUser, getAdminData, updateUser, promoteUser, removeUser };
+export {
+  createUser,
+  getAdminData,
+  listUsersPaginated,
+  updateUser,
+  promoteUser,
+  removeUser,
+};

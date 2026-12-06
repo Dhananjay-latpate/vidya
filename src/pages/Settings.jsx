@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { useNavigate, useLocation } from "react-router-dom";
 import Toast from "../components/Toast/Toast";
 import PreNav from "../components/Navbar/PreNav";
+import { SCREEN_TITLES } from "../config/navigation.js";
 import Admin from "../components/Settings/Admin";
 import CourseStudio from "../components/Settings/CourseStudio";
 import { useAuth } from "../context/AuthContext";
@@ -50,28 +51,45 @@ const Settings = () => {
 
   return (
     <>
-      <PreNav name="SETTINGS" />
-      <div className="settings-container">
-        <div className="settings-sidebar">
+      <PreNav name={SCREEN_TITLES.settings} />
+      <div className="settings-container screen-shell screen-shell--settings">
+        <div className="settings-tab-bar" role="tablist" aria-label="Settings sections">
           {tabs.map((tab) => (
-            <motion.div
+            <button
               key={tab.id}
-              className={`sidebar-tab ${
-                activeTab === tab.id ? "active-indicator" : ""
-              }`}
-              onClick={() => handleTabChange(tab.id)}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              className={
+                activeTab === tab.id
+                  ? "settings-tab settings-tab--active"
+                  : "settings-tab"
+              }
+              onClick={(event) => {
+                handleTabChange(tab.id);
+                event.currentTarget.scrollIntoView({
+                  behavior: "smooth",
+                  inline: "center",
+                  block: "nearest",
+                });
+              }}
             >
               {tab.label}
-            </motion.div>
+            </button>
           ))}
         </div>
-        <div className="settings-sidebar-info">
-          <div style={{ height: "100%" }} key={activeTab}>
+        <div className="settings-panel">
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+          >
             {activeTab === "profile" && <ProfileSettings user={user} />}
             {activeTab === "display" && <DisplaySettings />}
             {activeTab === "teaching" && isStaff && <CourseStudio />}
             {activeTab === "admin" && user?.role === "admin" && <Admin />}
-          </div>
+          </motion.div>
         </div>
       </div>
     </>
@@ -142,27 +160,44 @@ const ProfileSettings = ({ user }) => {
         />
       )}
       <div className="settings-content">
-        <div className="settings-title">Profile Settings</div>
-        <div className="img-container">{user?.username}</div>
-        <div className="password-form">
-          <label>New Password</label>
+        <h2 className="settings-title">Profile Settings</h2>
+        <p className="settings-username">{user?.username}</p>
+        <form
+          className="password-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            handlePassChange();
+          }}
+        >
+          <label className="password-form-label" htmlFor="settings-new-password">
+            New password
+          </label>
           <input
+            id="settings-new-password"
             type="password"
-            className="password"
+            className="password settings-input"
             value={newPass}
             onChange={(e) => setNewPass(e.target.value)}
+            autoComplete="new-password"
           />
-          <label>Confirm New Password</label>
+          <label
+            className="password-form-label"
+            htmlFor="settings-confirm-password"
+          >
+            Confirm new password
+          </label>
           <input
+            id="settings-confirm-password"
             type="password"
-            className="password"
+            className="password settings-input"
             value={confirmNewPass}
             onChange={(e) => setConfirmNewPass(e.target.value)}
+            autoComplete="new-password"
           />
-          <div onClick={handlePassChange} className="change-password-button">
-            Change Password
-          </div>
-        </div>
+          <button type="submit" className="change-password-button">
+            Change password
+          </button>
+        </form>
       </div>
     </>
   );
@@ -170,10 +205,12 @@ const ProfileSettings = ({ user }) => {
 
 const DisplaySettings = () => (
   <div className="settings-content">
-    <div className="settings-title">Display Settings</div>
-    <div className="theme-label">Theme</div>
-    <select name="languages" id="lang">
-      <option value="glassmorphism">Glassmorphism</option>
+    <h2 className="settings-title">Display Settings</h2>
+    <label className="password-form-label" htmlFor="settings-theme">
+      Theme
+    </label>
+    <select className="settings-select" name="languages" id="settings-theme">
+      <option value="academy">Academy (default)</option>
     </select>
   </div>
 );

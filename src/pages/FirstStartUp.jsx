@@ -114,7 +114,7 @@ const FileBrowser = ({ onSelect }) => {
       setLoading(true);
 
       const response = await axios.get("/api/drive/drives");
-      if (!response.status === 200) throw new Error("Failed to fetch drives");
+      if (response.status !== 200) throw new Error("Failed to fetch drives");
       const { data } = response;
       setDrives(data);
       if (!currentPath && data.length > 0) {
@@ -138,7 +138,7 @@ const FileBrowser = ({ onSelect }) => {
         `/api/drive/browse?path=${encodeURIComponent(path)}`
       );
 
-      if (!response.status === 200)
+      if (response.status !== 200)
         throw new Error("Failed to fetch directory contents");
 
       const { data } = response;

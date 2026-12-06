@@ -1,102 +1,114 @@
 import React from "react";
 
-const WatchTimeAnalytics = ({ weeklyWatchTime, categoryWatchTime }) => {
-  const maxDailyWatchTime = Math.max(
-    ...Object.values(weeklyWatchTime.watchTimeByDay).map((seconds) => seconds)
-  );
+const ORDERED_DAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+];
 
-  const formatTime = (duration) => {
-    if (duration < 60) {
-      return `${duration}s`;
-    } else if (duration < 3600) {
-      const minutes = (duration / 60).toFixed(1);
-      return `${minutes}m`;
-    } else if (duration < 86400) {
-      const hours = (duration / 3600).toFixed(1);
-      return `${hours}h`;
-    } else {
-      const days = (duration / 86400).toFixed(1);
-      return `${days}d`;
-    }
-  };
+const formatTime = (duration) => {
+  if (duration < 60) {
+    return `${Math.round(duration)}s`;
+  }
+  if (duration < 3600) {
+    return `${(duration / 60).toFixed(1)}m`;
+  }
+  if (duration < 86400) {
+    return `${(duration / 3600).toFixed(1)}h`;
+  }
+  return `${(duration / 86400).toFixed(1)}d`;
+};
+
+const WatchTimeAnalytics = ({ weeklyWatchTime, categoryWatchTime }) => {
+  const byDay = weeklyWatchTime?.watchTimeByDay ?? {};
+  const dayValues = ORDERED_DAYS.map((day) => byDay[day] || 0);
+  const maxDailyWatchTime = Math.max(...dayValues, 0);
+  const weekTotal = dayValues.reduce((sum, v) => sum + v, 0);
+
+  const categories = categoryWatchTime?.categoryWatchtime ?? [];
   const maxCategoryWatchTime =
-    categoryWatchTime.categoryWatchtime.length > 0
-      ? Math.max(
-          ...categoryWatchTime.categoryWatchtime.map((cat) => cat.watchtime)
-        )
+    categories.length > 0
+      ? Math.max(...categories.map((cat) => cat.watchtime))
       : 0;
 
-  const orderedDays = [
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-    "Sunday",
-  ];
+  const chartMaxPx = 88;
 
   return (
-    <div className="watch-time-analytics">
+    <div className="watch-time-analytics analytics-card">
       <div className="watch-time-analytics-graph">
-        <div className="watch-time-title">Watch Time Analytics</div>
-        <div className="watch-time-details">
-          Your learning activity this week
-        </div>
-        <div className="graph-div">
-          {orderedDays.map((day) => {
-            const watchSeconds = weeklyWatchTime.watchTimeByDay[day] || 0;
-            const barHeight =
-              maxDailyWatchTime > 0
-                ? (watchSeconds / maxDailyWatchTime) * 100
-                : 0;
+        <h3 className="watch-time-title">Watch Time Analytics</h3>
+        <p className="watch-time-details">Your learning activity this week</p>
 
-            return (
-              <div className="graph-div-wrap" key={day}>
-                <div className="graph-hour">
-                  {watchSeconds > 1 ? formatTime(watchSeconds) : ""}
+        {weekTotal < 1 ? (
+          <p className="analytics-empty">No watch time recorded this week yet.</p>
+        ) : (
+          <div className="analytics-week-chart" aria-hidden>
+            {ORDERED_DAYS.map((day, index) => {
+              const watchSeconds = dayValues[index];
+              const barHeightPx =
+                maxDailyWatchTime > 0
+                  ? Math.max(
+                      6,
+                      (watchSeconds / maxDailyWatchTime) * chartMaxPx,
+                    )
+                  : 6;
+              return (
+                <div className="analytics-week-column" key={day}>
+                  <span className="analytics-week-value">
+                    {watchSeconds > 0 ? formatTime(watchSeconds) : ""}
+                  </span>
+                  <div
+                    className="analytics-week-bar"
+                    style={{ height: `${barHeightPx}px` }}
+                  />
+                  <span className="analytics-week-day">
+                    {day.substring(0, 3)}
+                  </span>
                 </div>
-                <div
-                  className="graph-bar"
-                  style={{
-                    height: `${Math.max(barHeight, 1)}%`,
-                    backgroundColor: "#0a2463",
-                    width: "2.5rem",
-                  }}
-                ></div>
-                <div className="graph-day">{day.substring(0, 3)}</div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="watch-time-analytics-categories">
-        <div className="watch-time-category-details">
+        <p className="watch-time-category-details">
           Your watch time by categories
-        </div>
-        <div className="graph-div-categories">
-          {categoryWatchTime.categoryWatchtime.map((category, index) => (
-            <React.Fragment key={index}>
-              <div className="graph-name">{category.category}</div>
-              <div className="graph-div-wrap-categories">
-                <div
-                  className="graph-bar-categories"
-                  style={{
-                    width: `${
-                      (category.watchtime / maxCategoryWatchTime) * 100
-                    }%`,
-                    backgroundColor: "#0a2463",
-                    height: "1rem",
-                  }}
-                ></div>
-                <div className="graph-hour">
-                  {category.watchtime > 1 ? formatTime(category.watchtime) : ""}
-                </div>
-              </div>
-            </React.Fragment>
-          ))}
-        </div>
+        </p>
+        {categories.length === 0 ? (
+          <p className="analytics-empty">No category watch time yet.</p>
+        ) : (
+          <ul className="analytics-category-list">
+            {categories.map((category) => {
+              const widthPct =
+                maxCategoryWatchTime > 0
+                  ? (category.watchtime / maxCategoryWatchTime) * 100
+                  : 0;
+              return (
+                <li key={category.category} className="analytics-category-row">
+                  <span className="analytics-category-name">
+                    {category.category}
+                  </span>
+                  <div className="analytics-category-track">
+                    <div
+                      className="analytics-category-fill"
+                      style={{ width: `${Math.max(widthPct, 2)}%` }}
+                    />
+                  </div>
+                  <span className="analytics-category-time">
+                    {category.watchtime > 0
+                      ? formatTime(category.watchtime)
+                      : "—"}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
     </div>
   );
