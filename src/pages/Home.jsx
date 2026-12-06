@@ -1,12 +1,16 @@
-import Navbar from "../components/Navbar/Navbar";
 import Cards from "../components/Cards/Cards";
 import Loader from "../components/Loader/Loader.jsx";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import axios from "../api/axiosInstance.js";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import ContinueWatching from "../components/Cards/ContinueWatching.jsx";
-import { ChevronRight, CategoryAlt, ChalkboardSolid, GraduationSolid } from "../assets/index.jsx";
+import {
+  ChevronRight,
+  CategoryAlt,
+  ChalkboardSolid,
+  GraduationSolid,
+} from "../assets/index.jsx";
 import { BRAND } from "../config/brand.js";
 import PreNav from "../components/Navbar/PreNav";
 import { useAuth } from "../context/AuthContext";
@@ -54,36 +58,18 @@ const Home = ({ category }) => {
   const continueRef = useRef(null);
   const latestRef = useRef(null);
 
-  const featured =
-    homeData?.featuredCourse ?? homeData?.latestCourse?.[0] ?? null;
-
-  const handlePlayer = () => {
-    if (!featured?.id) return;
-    navigate(`/course/play/${featured.id}`);
-  };
-  const handleCourse = () => {
-    if (!featured?.id) return;
-    navigate(`/courses/${featured.id}`);
-  };
-  const handleInstructor = (id) => {
-    navigate(`instructor/${id}`);
-  };
   const handleCategory = (id) => {
     navigate(`/category/${id}`);
   };
 
-  const scrollLeft = () => {
-    latestRef.current?.scrollBy({ left: -900, behavior: "smooth" });
-  };
-  const scrollRight = () => {
-    latestRef.current?.scrollBy({ left: 900, behavior: "smooth" });
-  };
-  const scrollLeftContinue = () => {
-    continueRef.current?.scrollBy({ left: -900, behavior: "smooth" });
-  };
-  const scrollRightContinue = () => {
-    continueRef.current?.scrollBy({ left: 900, behavior: "smooth" });
-  };
+  const scrollCarousel = useCallback((ref, direction) => {
+    if (!ref.current) return;
+    const card = ref.current.querySelector(".cards, .continue-card");
+    const step = card
+      ? card.getBoundingClientRect().width + 16
+      : Math.min(window.innerWidth * 0.8, 320);
+    ref.current.scrollBy({ left: direction * step, behavior: "smooth" });
+  }, []);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -110,113 +96,74 @@ const Home = ({ category }) => {
     color: GRID_ICON_COLORS[index % GRID_ICON_COLORS.length],
   }));
 
-  const gridTiles = [
-    ...categoryTiles,
-    ...QUICK_LINKS.map((link) => ({
-      ...link,
-      onClick: () => navigate(link.path),
-    })),
-  ].slice(0, 8);
-
   const greetingName = user?.username || "Student";
   const hasAnnouncements = (homeData?.announcements?.length ?? 0) > 0;
+  const hasCustomBanner = Boolean(BRAND.homeBannerUrl?.trim());
+
+  const renderTile = (tile) => {
+    const Icon = tile.icon;
+    return (
+      <button
+        key={tile.key}
+        type="button"
+        className="home-grid-tile"
+        onClick={tile.onClick}
+      >
+        <span
+          className="home-grid-icon"
+          style={{ backgroundColor: tile.color }}
+        >
+          <Icon />
+        </span>
+        <span className="home-grid-label">{tile.label}</span>
+      </button>
+    );
+  };
 
   return (
     <>
-      <PreNav
-        name={BRAND.navTitle}
-        showAnnouncementsDot={hasAnnouncements}
-      />
+      <PreNav name={BRAND.navTitle} showAnnouncementsDot={hasAnnouncements} />
       {isLoading && <Loader />}
       {!isLoading && (
         <motion.div
           className="home-shell"
-          initial={{ opacity: 0, x: -200 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: 200 }}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -12 }}
         >
           <p className="home-greeting">Hello, {greetingName}</p>
 
-          {featured && (
-            <div
-              className="home-hero"
-              onClick={handleCourse}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") handleCourse();
-              }}
-              role="button"
-              tabIndex={0}
-            >
-              <span className="home-hero-badge">Welcome to</span>
-              <h1 className="home-hero-title">{BRAND.name}</h1>
-              <p className="home-hero-subtitle">{BRAND.homeHeroSubtitle}</p>
-              <div className="home-hero-featured">
-                <img
-                  className="home-hero-thumb"
-                  src={
-                    featured.photo === null
-                      ? "/assets/placeholder.avif"
-                      : featured.photo
-                  }
-                  alt=""
-                />
-                <div>
-                  <motion.p
-                    className="home-hero-featured-text"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handlePlayer();
-                    }}
-                  >
-                    {featured.cleanedName}
-                  </motion.p>
-                  <motion.div
-                    className="instructor-name"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {featured.instructors?.map((item, index) => (
-                      <span
-                        className="featured-instructor-link"
-                        onClick={() => handleInstructor(item.id)}
-                        key={item.id}
-                      >
-                        {(index ? ", " : "by ") + item.name}
-                      </span>
-                    ))}
-                  </motion.div>
-                </div>
+          <section className="home-hero-banner" aria-label="Welcome">
+            {hasCustomBanner ? (
+              <img
+                className="home-hero-banner-img"
+                src={BRAND.homeBannerUrl}
+                alt={`Welcome to ${BRAND.name}`}
+              />
+            ) : (
+              <div className="home-hero-banner-fallback">
+                <span className="home-hero-badge">Welcome to</span>
+                <h1 className="home-hero-title">{BRAND.name}</h1>
+                <p className="home-hero-subtitle">{BRAND.homeHeroSubtitle}</p>
               </div>
-            </div>
-          )}
+            )}
+          </section>
 
-          {gridTiles.length > 0 && (
-            <motion.div className="home-grid" layout>
-              {gridTiles.map((tile) => {
-                const Icon = tile.icon;
-                return (
-                  <button
-                    key={tile.key}
-                    type="button"
-                    className="home-grid-tile"
-                    onClick={tile.onClick}
-                  >
-                    <span
-                      className="home-grid-icon"
-                      style={{ backgroundColor: tile.color }}
-                    >
-                      <Icon />
-                    </span>
-                    <span className="home-grid-label">{tile.label}</span>
-                  </button>
-                );
-              })}
-            </motion.div>
-          )}
+          <nav className="home-quick-actions" aria-label="Quick links">
+            {QUICK_LINKS.map((link) =>
+              renderTile({
+                ...link,
+                onClick: () => navigate(link.path),
+              }),
+            )}
+          </nav>
 
-          <Navbar navItem={category} />
+          {categoryTiles.length > 0 && (
+            <div className="home-category-grid">{categoryTiles.map(renderTile)}</div>
+          )}
 
           {homeData?.continueWatching?.length > 0 && (
-            <div className="continue">
+            <section className="continue">
               <div className="title-scroll-buttons">
                 <p className="pinned-title home-section-title">
                   Continue learning
@@ -224,21 +171,26 @@ const Home = ({ category }) => {
                 <div className="scroll-button">
                   <button
                     type="button"
-                    className="left-scroll"
-                    onClick={scrollLeftContinue}
+                    className="left-scroll carousel-nav-btn"
+                    onClick={() => scrollCarousel(continueRef, -1)}
+                    aria-label="Scroll left"
                   >
                     <ChevronRight />
                   </button>
                   <button
                     type="button"
-                    className="right-scroll"
-                    onClick={scrollRightContinue}
+                    className="right-scroll carousel-nav-btn"
+                    onClick={() => scrollCarousel(continueRef, 1)}
+                    aria-label="Scroll right"
                   >
                     <ChevronRight />
                   </button>
                 </div>
               </div>
-              <div className="card-divs home-card-divs" ref={continueRef}>
+              <div
+                className="card-divs home-card-divs"
+                ref={continueRef}
+              >
                 {homeData.continueWatching.map((item, index) => (
                   <ContinueWatching
                     key={index}
@@ -253,17 +205,27 @@ const Home = ({ category }) => {
                   />
                 ))}
               </div>
-            </div>
+            </section>
           )}
 
-          <div className="latest-courses">
+          <section className="latest-courses">
             <div className="title-scroll-buttons">
               <p className="pinned-title home-section-title">Courses</p>
               <div className="scroll-button">
-                <button type="button" className="left-scroll" onClick={scrollLeft}>
+                <button
+                  type="button"
+                  className="left-scroll carousel-nav-btn"
+                  onClick={() => scrollCarousel(latestRef, -1)}
+                  aria-label="Scroll left"
+                >
                   <ChevronRight />
                 </button>
-                <button type="button" className="right-scroll" onClick={scrollRight}>
+                <button
+                  type="button"
+                  className="right-scroll carousel-nav-btn"
+                  onClick={() => scrollCarousel(latestRef, 1)}
+                  aria-label="Scroll right"
+                >
                   <ChevronRight />
                 </button>
               </div>
@@ -283,10 +245,10 @@ const Home = ({ category }) => {
                 />
               ))}
             </div>
-          </div>
+          </section>
 
           {hasAnnouncements && (
-            <div className="home-announcements" id="home-announcements">
+            <section className="home-announcements" id="home-announcements">
               <p className="pinned-title home-section-title">Announcements</p>
               <div className="announcement-list">
                 {homeData.announcements.map((item) => (
@@ -301,7 +263,7 @@ const Home = ({ category }) => {
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
           )}
         </motion.div>
       )}
