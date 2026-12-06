@@ -10,5 +10,6 @@
 | [../tests/load/README.md](../tests/load/README.md) | k6 control-plane load test setup |
 | [cloudflare-r2-railway.md](./cloudflare-r2-railway.md) | Cloudflare R2 bucket, Railway env, worker, health check |
 | [railway-dedicated-media-worker.md](./railway-dedicated-media-worker.md) | Second Railway service for encoding (`VIDYA_PROCESS=media-worker`) |
+| [live-lecture-architecture.md](./live-lecture-architecture.md) | Live class audit: livego vs Cloudflare Stream Live, integration design, record-to-lecture flow |
 
 Load test reports belong in [`load-test-reports/`](./load-test-reports/) after each staging run.
