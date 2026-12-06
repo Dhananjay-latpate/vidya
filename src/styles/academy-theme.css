@@ -383,6 +383,59 @@ body {
   color: var(--academy-blue);
 }
 
+body:has(.login-container) {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.login-container {
+  margin-top: 2.5rem;
+  min-height: calc(100dvh - 4rem);
+  align-items: flex-start;
+  padding-top: 1.5rem;
+}
+
+.login-inner {
+  width: min(100%, 22rem);
+  background: var(--academy-bg);
+  border: 1px solid var(--academy-border);
+  border-radius: var(--academy-radius);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  padding: 1.5rem 1.75rem 1.25rem;
+  margin-bottom: 2rem;
+}
+
+.login-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-bottom: 1.25rem;
+}
+
+.login-brand-logo {
+  width: 7.5rem;
+  height: 7.5rem;
+  object-fit: contain;
+  border-radius: 50%;
+}
+
+.login-brand-name {
+  margin: 0.65rem 0 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--academy-text);
+  line-height: 1.3;
+}
+
+.username-title {
+  text-align: center;
+  font-weight: 600;
+}
+
+.glass-button {
+  background: var(--academy-blue);
+}
+
 .bottom-nav-whatsapp {
   display: flex;
   align-items: center;

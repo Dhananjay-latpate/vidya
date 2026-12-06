@@ -99,7 +99,7 @@ const PreNav = ({ name, progress, showAnnouncementsDot }) => {
           <div className="pre-nav-center">
             <img
               className="pre-nav-center-logo"
-              src="/logo192.png"
+              src={BRAND.logoUrl}
               alt=""
             />
             <span className="pre-nav-center-name">{BRAND.name}</span>

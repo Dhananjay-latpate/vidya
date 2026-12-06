@@ -2,6 +2,8 @@ import { useState } from "react";
 import Toast from "../components/Toast/Toast";
 import { AnimatePresence, motion } from "framer-motion";
 import { useAuth } from "../context/AuthContext";
+import { BRAND } from "../config/brand.js";
+
 const LogIn = () => {
   const [usernameInput, setUsernameInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
@@ -31,6 +33,19 @@ const LogIn = () => {
 
       <div className="login-container">
         <div className="login-inner">
+          <motion.div
+            className="login-brand"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35 }}
+          >
+            <img
+              className="login-brand-logo"
+              src={BRAND.logoUrl}
+              alt={`${BRAND.name} logo`}
+            />
+            <p className="login-brand-name">{BRAND.name}</p>
+          </motion.div>
           <div className="admin-setup">
             <div className="username-title">Log In</div>
           </div>

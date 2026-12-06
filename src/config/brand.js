@@ -13,6 +13,7 @@ export const BRAND = {
   documentTitle: "Eklavya Foundation — Media Server For Lectures",
   manifestName: "Eklavya Foundation",
   manifestShortName: "Eklavya",
+  logoUrl: "/eklavya-logo.jpg",
   /** Optional WhatsApp community link for bottom navigation */
   whatsappUrl: "",
   homeHeroSubtitle: "Structured video lectures for your learning journey",

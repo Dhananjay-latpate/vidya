@@ -8,9 +8,15 @@ import {
 } from "../../assets";
 import { BRAND } from "../../config/brand.js";
 
+const HIDDEN_PATHS = ["/login"];
+
 const BottomNav = () => {
   const location = useLocation();
   const navigate = useNavigate();
+
+  if (HIDDEN_PATHS.includes(location.pathname)) {
+    return null;
+  }
 
   const isActive = (paths) =>
     paths.some(
