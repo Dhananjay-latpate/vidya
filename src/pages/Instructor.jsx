@@ -1,4 +1,5 @@
 import PreNav from "../components/Navbar/PreNav";
+import { SCREEN_TITLES } from "../config/navigation.js";
 import InstructorInfo from "../components/Cards/InstructorInfo";
 import { useEffect, useState } from "react";
 import axios from "../api/axiosInstance";
@@ -79,11 +80,11 @@ const Instructor = () => {
           onClose={() => setShowToast(false)}
         />
       )}
-      <PreNav name={"INSTRUCTOR"} />
+      <PreNav name={SCREEN_TITLES.instructors} />
       {isLoading && <Loader />}
 
       {!isLoading && (
-        <div className="instructor-container">
+        <div className="instructor-container screen-shell screen-shell--instructors">
           {isAdmin && (
             <div className="instructor-card">
               <div

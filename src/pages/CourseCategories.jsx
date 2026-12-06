@@ -33,14 +33,14 @@ const CourseCategories = ({ category }) => {
 
   return (
     <>
-      <PreNav name={courses && courses.category} />
+      <PreNav name={courses?.category} />
       <Navbar navItem={category} />
       <motion.div
         key={id}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 1, ease: "easeInOut" }}
-        className="card-divs-wrap"
+        className="card-divs-wrap screen-shell screen-shell--catalog"
       >
         {loading && <Loader />}
         {!loading &&

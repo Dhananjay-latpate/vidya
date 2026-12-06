@@ -1,4 +1,4 @@
-import { Routes, Route, useLocation } from "react-router-dom";
+import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import CourseCategories from "./pages/CourseCategories";
 import Player from "./pages/Player";
@@ -34,6 +34,10 @@ const AnimatedRoutes = () => {
               <Route path="/course/play/:id" element={<Player />} />
               <Route path="/categories" element={<Categories />} />
               <Route path="/instructor" element={<Instructor />} />
+              <Route
+                path="/settings"
+                element={<Navigate to="/settings/profile" replace />}
+              />
               <Route path="/settings/*" element={<Settings />} />
               <Route path="/instructor/:id" element={<IndividualInstrucor />} />
               <Route path="/courses/:id" element={<IndividualCourses />} />

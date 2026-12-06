@@ -1,4 +1,5 @@
 import PreNav from "../components/Navbar/PreNav";
+import { SCREEN_TITLES } from "../config/navigation.js";
 import CategoriesInfo from "../components/Cards/CategoriesInfo";
 import { useEffect, useState } from "react";
 import axios from "../api/axiosInstance";
@@ -77,11 +78,11 @@ const Categories = () => {
           onClose={() => setShowToast(false)}
         />
       )}
-      <PreNav name={"Categories"} />
+      <PreNav name={SCREEN_TITLES.categories} />
 
       {loading && <Loader />}
       {!loading && (
-        <div className="categories-container">
+        <div className="categories-container screen-shell screen-shell--categories">
           {isAdmin && (
             <div className="categories" onClick={() => setIsModalOpen(true)}>
               <div className="new-category">

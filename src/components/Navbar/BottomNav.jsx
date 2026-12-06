@@ -1,58 +1,37 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import {
-  ChalkboardSolid,
+  Cog,
   DashboardSolid,
-  Download,
   HomeAlt2,
   VideoSolid,
 } from "../../assets";
 import { BRAND } from "../../config/brand.js";
+import {
+  BOTTOM_NAV_ITEMS,
+  isNavPathActive,
+  shouldHideBottomNav,
+} from "../../config/navigation.js";
 
-const HIDDEN_PATHS = ["/login"];
+const BOTTOM_ICONS = {
+  home: HomeAlt2,
+  "my-zone": DashboardSolid,
+  live: VideoSolid,
+  settings: Cog,
+};
 
 const BottomNav = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const { pathname } = location;
 
-  if (HIDDEN_PATHS.includes(location.pathname)) {
+  if (shouldHideBottomNav(pathname)) {
     return null;
   }
 
-  const isActive = (paths) =>
-    paths.some(
-      (p) => p === "/" ? location.pathname === "/" : location.pathname.startsWith(p),
+  const isActive = (item) =>
+    item.matchPaths.some((p) =>
+      p === "/" ? pathname === "/" : isNavPathActive(pathname, p),
     );
-
-  const items = [
-    {
-      id: "home",
-      label: "Home",
-      paths: ["/"],
-      icon: HomeAlt2,
-      onClick: () => navigate("/"),
-    },
-    {
-      id: "zone",
-      label: "My Zone",
-      paths: ["/dashboard"],
-      icon: DashboardSolid,
-      onClick: () => navigate("/dashboard"),
-    },
-    {
-      id: "live",
-      label: "Live",
-      paths: ["/courses", "/course/play"],
-      icon: VideoSolid,
-      onClick: () => navigate("/courses"),
-    },
-    {
-      id: "downloads",
-      label: "Downloads",
-      paths: ["/settings"],
-      icon: Download,
-      onClick: () => navigate("/settings"),
-    },
-  ];
 
   const handleWhatsapp = () => {
     if (BRAND.whatsappUrl) {
@@ -62,9 +41,9 @@ const BottomNav = () => {
 
   return (
     <nav className="bottom-nav" aria-label="Primary">
-      {items.map((item) => {
-        const Icon = item.icon;
-        const active = isActive(item.paths);
+      {BOTTOM_NAV_ITEMS.map((item) => {
+        const Icon = BOTTOM_ICONS[item.id];
+        const active = isActive(item);
         return (
           <button
             key={item.id}
@@ -74,7 +53,7 @@ const BottomNav = () => {
                 ? "bottom-nav-item bottom-nav-item--active"
                 : "bottom-nav-item"
             }
-            onClick={item.onClick}
+            onClick={() => navigate(item.path)}
           >
             <Icon />
             <span>{item.label}</span>

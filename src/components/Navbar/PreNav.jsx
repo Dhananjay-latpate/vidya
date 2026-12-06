@@ -17,75 +17,97 @@ import {
 } from "../../assets";
 import { useAuth } from "../../context/AuthContext";
 import { BRAND } from "../../config/brand.js";
+import {
+  SIDEBAR_SECTIONS,
+  isNavPathActive,
+  resolveTitleFromPath,
+} from "../../config/navigation.js";
+
+const SIDEBAR_ICONS = {
+  home: HomeAlt2,
+  "my-zone": DashboardSolid,
+  courses: ChalkboardSolid,
+  categories: CategoryAlt,
+  instructors: GraduationSolid,
+  settings: Cog,
+};
 
 const PreNav = ({ name, progress, showAnnouncementsDot }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const sidebarRef = useRef(null);
-  const handleBack = () => navigate(-1);
-  const handleHome = () => navigate("/");
-  const handleCategories = () => navigate("/categories");
-  const handleInstructor = () => navigate("/instructor");
-  const handleCourses = () => navigate("/courses");
-  const handleSettings = () => navigate("/settings");
-  const handleDashboard = () => navigate("/dashboard");
   const { logout } = useAuth();
+
+  const isRootPage = location.pathname === "/";
+  const resolvedTitle =
+    name ?? resolveTitleFromPath(location.pathname) ?? "Eklavya";
+
+  const closeSidebar = () => setIsSidebarOpen(false);
+
+  const goTo = (path) => {
+    closeSidebar();
+    navigate(path);
+  };
+
+  const handleBack = () => navigate(-1);
   const handleLogOut = async () => {
+    closeSidebar();
     logout();
   };
-  const isRootPage = location.pathname === "/";
 
-  const toggleSidebar = () => {
-    setIsSidebarOpen(!isSidebarOpen);
-  };
+  const toggleSidebar = () => setIsSidebarOpen((open) => !open);
+
+  useEffect(() => {
+    closeSidebar();
+  }, [location.pathname]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (sidebarRef.current && !sidebarRef.current.contains(event.target)) {
-        setIsSidebarOpen(false);
+        closeSidebar();
       }
     };
-
     document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const scrollToAnnouncements = () => {
-    const el = document.getElementById("home-announcements");
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
+  const onBellClick = () => {
+    if (isRootPage) {
+      document
+        .getElementById("home-announcements")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
     }
+    goTo("/");
+    window.setTimeout(() => {
+      document
+        .getElementById("home-announcements")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 400);
   };
 
   return (
     <>
-      <div className={isRootPage ? "pre-nav pre-nav--home" : "pre-nav"}>
-        <div className="left-group">
+      <div
+        className={
+          isRootPage
+            ? "pre-nav pre-nav--home"
+            : "pre-nav pre-nav--inner"
+        }
+      >
+        <div className="left-group pre-nav-leading">
           <AnimatePresence>
             {!isRootPage && (
-              <>
-                <div
-                  key="back-button"
-                  className="navbar-btn"
-                  onClick={handleBack}
-                >
-                  <div className="svg-div">
-                    <ArrowBack />
-                  </div>
+              <div
+                key="back-button"
+                className="navbar-btn pre-nav-back"
+                onClick={handleBack}
+              >
+                <div className="svg-div">
+                  <ArrowBack />
                 </div>
-                <div
-                  key="home-button"
-                  className="navbar-btn"
-                  onClick={handleHome}
-                >
-                  <div className="svg-div">
-                    <HomeAlt2 />
-                  </div>
-                </div>
-              </>
+              </div>
             )}
           </AnimatePresence>
           <div className="menu-bar navbar-btn" onClick={toggleSidebar}>
@@ -93,30 +115,32 @@ const PreNav = ({ name, progress, showAnnouncementsDot }) => {
               <Menu />
             </div>
           </div>
-          {!isRootPage && <div className="pre-nav-name">{name}</div>}
         </div>
+        {!isRootPage && (
+          <div className="pre-nav-title-center">{resolvedTitle}</div>
+        )}
         {isRootPage && (
-          <div className="pre-nav-center">
+          <motion.div className="pre-nav-center">
             <img
               className="pre-nav-center-logo"
               src={BRAND.logoUrl}
               alt=""
             />
             <span className="pre-nav-center-name">{BRAND.name}</span>
-          </div>
+          </motion.div>
         )}
-        <div className="search-bar">
+        <div className="search-bar pre-nav-search">
           <Search />
         </div>
         {isRootPage ? (
           <div className="pre-nav-actions">
             <div
               className="navbar-btn pre-nav-bell"
-              onClick={scrollToAnnouncements}
+              onClick={onBellClick}
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") scrollToAnnouncements();
+                if (e.key === "Enter" || e.key === " ") onBellClick();
               }}
             >
               <div className="svg-div">
@@ -126,14 +150,14 @@ const PreNav = ({ name, progress, showAnnouncementsDot }) => {
             </div>
           </div>
         ) : (
-          <div className="profile">
+          <div className="profile pre-nav-profile">
             <div className="svg-div">
               {progress ? (
                 progress
               ) : (
                 <span
                   style={{ cursor: "pointer" }}
-                  onClick={() => navigate("/settings")}
+                  onClick={() => navigate("/settings/profile")}
                 >
                   <User />
                 </span>
@@ -146,104 +170,65 @@ const PreNav = ({ name, progress, showAnnouncementsDot }) => {
       <AnimatePresence>
         {isSidebarOpen && (
           <motion.div
-            className="overlay"
+            className="overlay app-drawer-overlay"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            onClick={() => setIsSidebarOpen(false)}
+            transition={{ duration: 0.25 }}
+            onClick={closeSidebar}
           />
         )}
       </AnimatePresence>
 
       <motion.div
         ref={sidebarRef}
-        className="sidebar"
+        className="sidebar app-drawer"
         initial={{ x: "-100%" }}
-        animate={{ x: isSidebarOpen ? 0 : "-120%" }}
-        transition={{
-          type: "spring",
-          stiffness: 300,
-          damping: 20,
-        }}
+        animate={{ x: isSidebarOpen ? 0 : "-100%" }}
+        transition={{ type: "spring", stiffness: 320, damping: 32 }}
       >
-        <div className="lectures">
-          <div className="lecture-label">Courses</div>
-          <motion.div
-            className="lecture-categories"
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.95 }}
-            style={{ color: "#0a2463" }}
-            onClick={handleCourses}
-          >
-            <div className="svg-div">
-              <ChalkboardSolid />
-            </div>
-            All Courses
+        <motion.div className="app-drawer-brand">
+          <img src={BRAND.logoUrl} alt="" className="app-drawer-logo" />
+          <motion.div className="app-drawer-brand-text">
+            <span className="app-drawer-title">{BRAND.name}</span>
+            <span className="app-drawer-tagline">{BRAND.tagline}</span>
           </motion.div>
-          <motion.div
-            className="lecture-categories"
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.95 }}
-            style={{ color: "#0a2463" }}
-            onClick={handleCategories}
-          >
-            <div className="svg-div">
-              <CategoryAlt />
-            </div>
-            Categories
-          </motion.div>
-          <motion.div
-            className="lecture-instructor"
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.95 }}
-            style={{ color: "#0a2463" }}
-            onClick={handleInstructor}
-          >
-            <div className="svg-div">
-              <GraduationSolid />
-            </div>
-            Instructors
-          </motion.div>
-        </div>
-        <div className="user">
-          <div className="user-label">User</div>
-          <motion.div
-            className="dashboard-nav"
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.95 }}
-            style={{ color: "#0a2463" }}
-            onClick={handleDashboard}
-          >
-            <div className="svg-div">
-              <DashboardSolid />
-            </div>
-            Dashboard
-          </motion.div>
-          <motion.div
-            className="settings"
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.95 }}
-            style={{ color: "#0a2463" }}
-            onClick={handleSettings}
-          >
-            <div className="svg-div">
-              <Cog />
-            </div>
-            Settings
-          </motion.div>
-          <motion.div
-            className="log-out"
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.95 }}
-            style={{ color: "#0a2463" }}
+        </motion.div>
+
+        {SIDEBAR_SECTIONS.map((section) => (
+          <div key={section.id} className="app-drawer-section">
+            <div className="app-drawer-section-label">{section.label}</div>
+            {section.items.map((item) => {
+              const Icon = SIDEBAR_ICONS[item.id] ?? ChalkboardSolid;
+              const active = isNavPathActive(location.pathname, item.path);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={
+                    active
+                      ? "app-drawer-item app-drawer-item--active"
+                      : "app-drawer-item"
+                  }
+                  onClick={() => goTo(item.path)}
+                >
+                  <Icon />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
+
+        <div className="app-drawer-section app-drawer-section--footer">
+          <button
+            type="button"
+            className="app-drawer-item app-drawer-item--danger"
             onClick={handleLogOut}
           >
-            <div className="svg-div">
-              <LogOutCircle />
-            </div>
-            Log Out
-          </motion.div>
+            <LogOutCircle />
+            <span>Log Out</span>
+          </button>
         </div>
       </motion.div>
     </>

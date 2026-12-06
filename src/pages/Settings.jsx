@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { useNavigate, useLocation } from "react-router-dom";
 import Toast from "../components/Toast/Toast";
 import PreNav from "../components/Navbar/PreNav";
+import { SCREEN_TITLES } from "../config/navigation.js";
 import Admin from "../components/Settings/Admin";
 import CourseStudio from "../components/Settings/CourseStudio";
 import { useAuth } from "../context/AuthContext";
@@ -50,8 +51,8 @@ const Settings = () => {
 
   return (
     <>
-      <PreNav name="SETTINGS" />
-      <div className="settings-container">
+      <PreNav name={SCREEN_TITLES.settings} />
+      <div className="settings-container screen-shell screen-shell--settings">
         <div className="settings-sidebar">
           {tabs.map((tab) => (
             <motion.div
