@@ -267,21 +267,13 @@ const CourseStudio = () => {
           onClose={() => setShowToast(false)}
         />
       )}
-      <div className="settings-title">Teaching — Add courses</div>
-      <p className="teaching-hint">
-        Create courses here and upload video files. New uploads go to
-        Cloudflare R2 when configured — the bottom panel shows cloud upload %,
-        then encoding. You can leave Teaching while that runs. Students see
-        published lectures automatically once processing finishes.
-        {mediaRoot ? (
-          <>
-            {" "}
-            Files are stored under <code>{mediaRoot}</code>.
-          </>
-        ) : null}
+      <h2 className="settings-title">Teaching</h2>
+      <p className="teaching-hint teaching-hint--compact">
+        Create a course, then expand it below to upload lectures. Upload and
+        encoding progress appears in the panel at the bottom of the app.
       </p>
 
-      <div className="teaching-create-card">
+      <div className="teaching-create-card teaching-panel-card">
         <label htmlFor="course-title">New course title</label>
         <input
           id="course-title"
@@ -308,9 +300,7 @@ const CourseStudio = () => {
         </motion.button>
       </div>
 
-      <div className="settings-title" style={{ marginTop: "1.5rem" }}>
-        Your courses
-      </div>
+      <h3 className="teaching-subtitle">Your courses</h3>
       {loading ? (
         <div className="teaching-hint">Loading…</div>
       ) : courses.length === 0 ? (
@@ -319,9 +309,11 @@ const CourseStudio = () => {
         <ul className="teaching-course-list">
           {courses.map((course) => (
             <li key={course.id} className="teaching-course-item">
-              <div className="teaching-course-name">
-                {course.cleanedName || course.originalName}
-              </div>
+              <details className="teaching-course-details">
+                <summary className="teaching-course-summary">
+                  {course.cleanedName || course.originalName}
+                </summary>
+                <div className="teaching-course-body">
               <motion.button
                 type="button"
                 className="teaching-primary-btn"
@@ -463,10 +455,17 @@ const CourseStudio = () => {
                   )}
                 </div>
               ) : null}
+                </div>
+              </details>
             </li>
           ))}
         </ul>
       )}
+      {mediaRoot ? (
+        <p className="teaching-hint teaching-hint--meta">
+          Media root: <code>{mediaRoot}</code>
+        </p>
+      ) : null}
     </div>
   );
 };

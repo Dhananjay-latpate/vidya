@@ -15,6 +15,8 @@ import axios from "../../api/axiosInstance";
 import { roleLabel } from "./CourseStudio";
 import { BRAND } from "../../config/brand.js";
 
+const USERS_PAGE_SIZE = 12;
+
 const formatElapsed = (seconds) => {
   const minutes = Math.floor(seconds / 60);
   const remainingSeconds = seconds % 60;
@@ -64,6 +66,13 @@ const Admin = () => {
   const [inputValue, setInputValue] = useState(null);
   const [inputValuePass, setInputValuePass] = useState(null);
   const [adminData, setAdminData] = useState(null);
+  const [usersPage, setUsersPage] = useState(1);
+  const [usersDirectory, setUsersDirectory] = useState({
+    users: [],
+    total: 0,
+    totalPages: 1,
+    loading: true,
+  });
   const [selectedFolders, setSelectedFolders] = useState([]);
   const [isChoosingFolder, setIsChoosingFolder] = useState(false);
   const [isAddFolderModalOpen, setIsAddFolderModalOpen] = useState(false);
@@ -119,6 +128,30 @@ const Admin = () => {
   useEffect(() => {
     setShowConfirmation(false);
   }, [activeTab]);
+
+  const refreshUsersDirectory = async (page = usersPage) => {
+    setUsersDirectory((prev) => ({ ...prev, loading: true }));
+    try {
+      const { data } = await axios.get("/api/admin/users", {
+        params: { page, limit: USERS_PAGE_SIZE },
+        withCredentials: true,
+      });
+      setUsersDirectory({
+        users: data.users,
+        total: data.total,
+        totalPages: data.totalPages,
+        loading: false,
+      });
+      setUsersPage(data.page);
+    } catch (error) {
+      console.error(error);
+      setUsersDirectory((prev) => ({ ...prev, loading: false }));
+    }
+  };
+
+  useEffect(() => {
+    refreshUsersDirectory(1);
+  }, []);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -299,6 +332,7 @@ const Admin = () => {
       });
 
       setAdminData(data);
+      await refreshUsersDirectory(usersPage);
       setShowToast(true);
       setInputValue(null);
       setInputValuePass(null);
@@ -356,6 +390,7 @@ const Admin = () => {
       });
 
       setAdminData(data);
+      await refreshUsersDirectory(usersPage);
       closeModal();
     } catch (error) {
       const errorMessage =
@@ -385,6 +420,7 @@ const Admin = () => {
       });
 
       setAdminData(data);
+      await refreshUsersDirectory(usersPage);
       closeModal();
     } catch (error) {
       const errorMessage =
@@ -439,6 +475,7 @@ const Admin = () => {
       });
 
       setAdminData(data);
+      await refreshUsersDirectory(1);
       setNewUserName("");
       setNewUserPassword("");
       closeAddUserModal();
@@ -912,8 +949,77 @@ const Admin = () => {
           onClose={() => setShowToast(false)}
         />
       )}
-      <div className="settings-title">Admin Settings</div>
-      <div className="folders-title">Folders</div>
+      <h2 className="settings-title">Admin</h2>
+
+      <section className="admin-users-section">
+        <div className="admin-users-header">
+          <h3 className="admin-section-title">
+            User directory
+            <span className="admin-users-count">
+              {usersDirectory.total} total
+            </span>
+          </h3>
+          <button
+            type="button"
+            className="admin-add-user-btn"
+            onClick={openAddUserModal}
+          >
+            <Plus />
+            Add user
+          </button>
+        </div>
+        {usersDirectory.loading ? (
+          <p className="admin-users-hint">Loading users…</p>
+        ) : usersDirectory.users.length === 0 ? (
+          <p className="admin-users-hint">No users in the database.</p>
+        ) : (
+          <ul className="admin-user-list">
+            {usersDirectory.users.map((user) => (
+              <li key={user.id} className="admin-user-row">
+                <div className="admin-user-row-main">
+                  <span className="admin-user-name">{user.username}</span>
+                  <span className="user-role-badge">{roleLabel(user.role)}</span>
+                </div>
+                <button
+                  type="button"
+                  className="admin-user-edit-btn"
+                  title="Edit user"
+                  onClick={() => openModal(user)}
+                >
+                  <DotsVerticalRounded />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {usersDirectory.totalPages > 1 && (
+          <div className="admin-pagination">
+            <button
+              type="button"
+              className="admin-page-btn"
+              disabled={usersPage <= 1 || usersDirectory.loading}
+              onClick={() => refreshUsersDirectory(usersPage - 1)}
+            >
+              Previous
+            </button>
+            <span className="admin-page-indicator">
+              Page {usersPage} of {usersDirectory.totalPages}
+            </span>
+            <button
+              type="button"
+              className="admin-page-btn"
+              disabled={
+                usersPage >= usersDirectory.totalPages || usersDirectory.loading
+              }
+              onClick={() => refreshUsersDirectory(usersPage + 1)}
+            >
+              Next
+            </button>
+          </div>
+        )}
+      </section>
+
+      <h3 className="admin-section-title">Library folders</h3>
       {adminData &&
         adminData.folders.map((item) => (
           <div className="folder-div" key={item.id}>
@@ -1165,33 +1271,7 @@ const Admin = () => {
           </div>
         ))}
       </div>
-      <div className="users-title">
-        Users
-        <div
-          title="Add User"
-          onClick={openAddUserModal}
-          className="svg-div icon-plus"
-        >
-          <Plus />
-        </div>
-      </div>
-      <div className="user-list">
-        {adminData?.users?.map((user) => (
-          <div key={user.id} className="user-item">
-            <div className="user-info">
-              {user.username}
-              <span className="user-role-badge">{roleLabel(user.role)}</span>
-            </div>
-            <div
-              className="svg-div"
-              title="Edit User"
-              onClick={() => openModal(user)}
-            >
-              <DotsVerticalRounded />
-            </div>
-          </div>
-        ))}
-        {isModalOpen && (
+      {isModalOpen && (
           <div className="modal-overlay">
             <div className="modal">
               <div className="tabs-container">
@@ -1334,7 +1414,6 @@ const Admin = () => {
             </div>
           </div>
         )}
-      </div>
     </div>
   );
 };

@@ -9,6 +9,7 @@ import {
 import {
   createUser,
   getAdminData,
+  listUsersPaginated,
   updateUser,
   promoteUser,
   removeUser,
@@ -37,6 +38,7 @@ export {
   register,
   createUser,
   getAdminData,
+  listUsersPaginated,
   uploadImageCourse,
   uploadImageInstructor,
   createCategory,
