@@ -1871,6 +1871,105 @@ select option {
   color: #067;
 }
 
+.teaching-badge--live {
+  background: rgba(200, 40, 40, 0.14);
+  color: #a01818;
+}
+
+.teaching-badge--duration {
+  background: rgba(69, 49, 45, 0.08);
+  color: #45312d;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+.playlist-live-chip {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.08rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.playlist-live-chip--live {
+  background: rgba(200, 40, 40, 0.14);
+  color: #a01818;
+}
+
+.playlist-live-chip--saving {
+  background: rgba(80, 120, 255, 0.15);
+  color: #3050c0;
+}
+
+.teaching-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.teaching-live-btn {
+  cursor: pointer;
+  border: 1px solid rgba(160, 24, 24, 0.35);
+  background: rgba(200, 40, 40, 0.08);
+  color: #a01818;
+  border-radius: 8px;
+  padding: 0.55rem 0.9rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.teaching-live-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.teaching-broadcast-panel {
+  margin: 0 0 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgba(69, 49, 45, 0.18);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.teaching-broadcast-panel-title {
+  font-weight: 700;
+  margin-bottom: 0.35rem;
+  color: #45312d;
+}
+
+.teaching-broadcast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+
+.teaching-broadcast-creds {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0.65rem 0;
+}
+
+.teaching-broadcast-creds label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  color: #45312d;
+}
+
+.teaching-broadcast-creds .input {
+  width: 100%;
+  max-width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+}
+
 .teaching-retry-btn {
   align-self: flex-start;
   cursor: pointer;
@@ -2520,6 +2619,23 @@ input[type="file"]::file-selector-button:hover {
   width: 65%;
   overflow: hidden;
   border-radius: 2rem;
+}
+
+.video-live-status {
+  position: absolute;
+  z-index: 4;
+  top: 0.85rem;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90%;
+  padding: 0.4rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(20, 20, 20, 0.72);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
 }
 .playlist-container {
   background: radial-gradient(

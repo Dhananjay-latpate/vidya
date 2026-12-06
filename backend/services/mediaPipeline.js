@@ -104,10 +104,21 @@ export const processPendingMediaJobs = async (limit = DEFAULT_LIMIT) => {
       );
 
       const duration = await probeFormatDuration(encodePath);
+      const previousMeta =
+        (lecture.qualityMetadata &&
+          typeof lecture.qualityMetadata === "object" &&
+          lecture.qualityMetadata) ||
+        {};
       const readyPatch = {
         objectKey: key,
         hlsManifestKey: packed.hlsManifestKey,
-        qualityMetadata: packed.qualityMetadata,
+        qualityMetadata: {
+          ...previousMeta,
+          ...(packed.qualityMetadata || {}),
+          archive: previousMeta.archive
+            ? { ...previousMeta.archive, status: "ready" }
+            : previousMeta.archive,
+        },
         mediaStatus: "ready",
         processingError: null,
       };

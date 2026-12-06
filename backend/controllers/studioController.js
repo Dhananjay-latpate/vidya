@@ -8,6 +8,7 @@ import {
 } from "./courseController.js";
 import { optimizeVideoForStreaming } from "../utils/streamPrepare.js";
 import { markLecturePendingUpload } from "../services/mediaPipeline.js";
+import { isLiveLectureEnabled } from "../config/features.js";
 
 const pad2 = (n) => String(n).padStart(2, "0");
 
@@ -75,8 +76,11 @@ const listStudioCourses = async (_req, res) => {
                 "mediaStatus",
                 "publishStatus",
                 "processingError",
+                "duration",
                 "hlsManifestKey",
                 "objectKey",
+                "storageProvider",
+                "qualityMetadata",
               ],
             },
           ],
@@ -87,7 +91,13 @@ const listStudioCourses = async (_req, res) => {
         [{ model: Section, as: "sections" }, "order", "ASC"],
       ],
     });
-    res.json({ courses, mediaRoot: folder.directory });
+    res.json({
+      courses,
+      mediaRoot: folder.directory,
+      features: {
+        liveLecture: isLiveLectureEnabled(),
+      },
+    });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Failed to list courses" });

@@ -13,6 +13,7 @@ import TagsAndBookmark from "./TagsAndBookmark.js";
 import CourseProgress from "./CourseProgress.js";
 import Enrollment from "./Enrollment.js";
 import Announcement from "./Announcement.js";
+import LiveSession from "./LiveSession.js";
 import sequelize from "../config/database.js";
 import { Op } from "sequelize";
 import { dateOnOrAfterDaysAgo } from "../utils/queryHelpers.js";
@@ -134,6 +135,35 @@ User.hasMany(Announcement, {
   hooks: true,
 });
 Announcement.belongsTo(User, { foreignKey: "authorUserId", as: "author" });
+
+Course.hasMany(LiveSession, {
+  foreignKey: "CourseId",
+  as: "livesessions",
+  onDelete: "CASCADE",
+  hooks: true,
+});
+LiveSession.belongsTo(Course, { foreignKey: "CourseId", as: "course" });
+Section.hasMany(LiveSession, {
+  foreignKey: "SectionId",
+  as: "livesessions",
+  onDelete: "CASCADE",
+  hooks: true,
+});
+LiveSession.belongsTo(Section, { foreignKey: "SectionId", as: "section" });
+Lecture.hasOne(LiveSession, {
+  foreignKey: "LectureId",
+  as: "livesession",
+  onDelete: "CASCADE",
+  hooks: true,
+});
+LiveSession.belongsTo(Lecture, { foreignKey: "LectureId", as: "lecture" });
+User.hasMany(LiveSession, {
+  foreignKey: "hostUserId",
+  as: "hostedlivesessions",
+  onDelete: "CASCADE",
+  hooks: true,
+});
+LiveSession.belongsTo(User, { foreignKey: "hostUserId", as: "host" });
 
 const transformWatchtimeData = (data, maxCategories = 5) => {
   const result = {
@@ -333,6 +363,7 @@ export {
   CourseProgress,
   Enrollment,
   Announcement,
+  LiveSession,
   TrackingSystem,
   Op,
 };

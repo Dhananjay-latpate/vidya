@@ -79,6 +79,19 @@ const SectionHeader = memo(
   )
 );
 
+const liveChipForStatus = (mediaStatus) => {
+  if (mediaStatus === "live") {
+    return { label: "Live", className: "playlist-live-chip playlist-live-chip--live" };
+  }
+  if (mediaStatus === "processing") {
+    return {
+      label: "Saving",
+      className: "playlist-live-chip playlist-live-chip--saving",
+    };
+  }
+  return null;
+};
+
 const LectureItem = memo(
   ({
     lectureId,
@@ -93,6 +106,7 @@ const LectureItem = memo(
     courseId,
     type,
     duration,
+    mediaStatus,
     content,
     setToastMessage,
     setToastType,
@@ -103,6 +117,7 @@ const LectureItem = memo(
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isTagModalOpen, setIsTagModalOpen] = useState(false);
 
+    const liveChip = liveChipForStatus(mediaStatus);
     const toggleDropdown = () => setIsOpen(!isOpen);
     const toggleMenu = (e) => {
       e.stopPropagation();
@@ -206,9 +221,17 @@ const LectureItem = memo(
           </span>
           <div className="lecture-title">
             {sectionOrder}.{lectureOrder}: {title}
+            {liveChip ? (
+              <span className={liveChip.className}>{liveChip.label}</span>
+            ) : null}
             <div className="lecture-content-time">
               <div className="lecture-time">
-                {type === "video" && secondsToMinutesRounded(duration)}
+                {type === "video" &&
+                  (mediaStatus === "live"
+                    ? "Live"
+                    : mediaStatus === "processing"
+                      ? "Saving…"
+                      : secondsToMinutesRounded(duration))}
               </div>
               {content?.[0]?.type && (
                 <div className="lecture-content">
@@ -708,6 +731,7 @@ const Player = () => {
                           lectureRef={lectureRef}
                           type={lecture.type}
                           duration={lecture.duration}
+                          mediaStatus={lecture.mediaStatus}
                           content={lecture.content}
                           courseId={id}
                           setToastMessage={setToastMessage}
