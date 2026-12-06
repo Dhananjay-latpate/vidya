@@ -1808,7 +1808,9 @@ body:has(.login-container) {
   border-radius: 0.5rem;
   background: var(--academy-blue);
   color: #fff !important;
+  font-size: 0.9375rem !important;
   font-weight: 600;
+  letter-spacing: normal !important;
   border: none;
   cursor: pointer;
   width: fit-content;
