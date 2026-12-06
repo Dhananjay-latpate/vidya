@@ -257,6 +257,34 @@ export const probeStreamApi = async () => {
 };
 
 /**
+ * Register Cloudflare Stream VOD notification URL (recording ready).
+ * Live connect/disconnect still use /api/webhooks/cloudflare-stream.
+ */
+export const ensureStreamWebhook = async (notificationUrl) => {
+  if (isStreamDevMock()) {
+    return { ok: true, mode: "mock", skipped: true };
+  }
+  if (!notificationUrl) {
+    return {
+      ok: false,
+      message: "notificationUrl is required to register Stream webhook",
+    };
+  }
+  try {
+    await streamFetch("PUT", "/stream/webhook", {
+      notificationUrl,
+    });
+    return { ok: true, notificationUrl };
+  } catch (error) {
+    return {
+      ok: false,
+      status: error.status || 502,
+      message: error.message || "Could not register Stream webhook",
+    };
+  }
+};
+
+/**
  * High-scale path: mint JWT locally (no Stream API call per viewer).
  * Low-volume fallback: POST /stream/{id}/token
  */

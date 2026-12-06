@@ -439,6 +439,71 @@ export const listActiveLiveSessionsForCourse = async (req, res) => {
   }
 };
 
+/** Teacher/admin: all active live sessions they can control. */
+export const listActiveLiveSessionsForStaff = async (req, res) => {
+  try {
+    requireLiveFeature();
+    const where = {
+      status: { [Op.in]: Array.from(ACTIVE_STATUSES) },
+    };
+    if (req.user?.role !== "admin") {
+      where.hostUserId = req.user.id;
+    }
+
+    const sessions = await LiveSession.findAll({
+      where,
+      attributes: [
+        "id",
+        "title",
+        "status",
+        "LectureId",
+        "SectionId",
+        "CourseId",
+        "hostUserId",
+        "streamLiveInputId",
+        "scheduledStartAt",
+        "updatedAt",
+      ],
+      include: [
+        {
+          model: Course,
+          as: "course",
+          attributes: ["id", "cleanedName", "originalName", "ownerUserId"],
+        },
+        {
+          model: Lecture,
+          as: "lecture",
+          attributes: ["id", "cleanedName", "mediaStatus"],
+        },
+      ],
+      order: [["updatedAt", "DESC"]],
+      limit: 50,
+    });
+
+    res.json({
+      sessions: sessions.map((row) => ({
+        id: row.id,
+        title: row.title,
+        status: row.status,
+        courseId: row.CourseId,
+        courseTitle:
+          row.course?.cleanedName || row.course?.originalName || null,
+        lectureId: row.LectureId,
+        mediaStatus: row.lecture?.mediaStatus || null,
+        mock: isStreamDevMock(),
+        updatedAt: row.updatedAt,
+      })),
+      mock: isStreamDevMock(),
+    });
+  } catch (error) {
+    const status = error.status || 500;
+    if (status >= 500) console.error("[live-session] list staff active:", error);
+    res
+      .status(status)
+      .json({ message: error.message || "Could not list live sessions" });
+  }
+};
+
 /**
  * Cloudflare Stream Live notifications (connected / disconnected / errored).
  * Also accepts a compact JSON body for STREAM_DEV_MOCK local tests.

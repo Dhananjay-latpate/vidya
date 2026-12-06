@@ -122,7 +122,20 @@ const CourseStudio = ({ mode = "teaching" } = {}) => {
   const [streamProbeMessage, setStreamProbeMessage] = useState("");
   const [liveBusyCourseId, setLiveBusyCourseId] = useState(null);
   const [broadcastInfo, setBroadcastInfo] = useState(null);
+  const [activeLiveSessions, setActiveLiveSessions] = useState([]);
   const broadcastPanelRef = useRef(null);
+
+  const refreshActiveLiveSessions = async () => {
+    try {
+      const { data } = await axios.get("/api/studio/live-sessions/active", {
+        withCredentials: true,
+      });
+      setActiveLiveSessions(data.sessions || []);
+    } catch (error) {
+      console.error(error);
+      setActiveLiveSessions([]);
+    }
+  };
 
   const refreshCourses = async () => {
     setLoading(true);
@@ -140,6 +153,7 @@ const CourseStudio = ({ mode = "teaching" } = {}) => {
       if (status?.data?.probe?.message) {
         setStreamProbeMessage(status.data.probe.message);
       }
+      await refreshActiveLiveSessions();
     } catch (error) {
       console.error(error);
       setToastType("error");
@@ -422,6 +436,86 @@ const CourseStudio = ({ mode = "teaching" } = {}) => {
           onClose={() => setShowToast(false)}
         />
       )}
+
+      {activeLiveSessions.length > 0 ? (
+        <div className="teaching-broadcast-panel teaching-panel-card">
+          <div className="teaching-broadcast-panel-title">Active live sessions</div>
+          <ul className="live-session-list">
+            {activeLiveSessions.map((session) => (
+              <li key={session.id} className="live-session-item">
+                <div>
+                  <div className="live-session-title">{session.title}</div>
+                  <div className="live-session-meta">
+                    {session.courseTitle || "Course"} · {session.status}
+                    {session.mediaStatus ? ` · ${session.mediaStatus}` : ""}
+                  </div>
+                </div>
+                <div className="teaching-broadcast-actions">
+                  {session.mock ? (
+                    <button
+                      type="button"
+                      className="teaching-live-btn"
+                      onClick={async () => {
+                        try {
+                          await axios.post(
+                            `/api/studio/live-sessions/${session.id}/simulate-live`,
+                            {},
+                            { withCredentials: true },
+                          );
+                          setToastType("success");
+                          setToastMessage("Mock broadcast marked live");
+                          setShowToast(true);
+                          await refreshCourses();
+                        } catch (error) {
+                          setToastType("error");
+                          setToastMessage(
+                            error.response?.data?.message ||
+                              "Simulate live failed",
+                          );
+                          setShowToast(true);
+                        }
+                      }}
+                    >
+                      Simulate
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="teaching-retry-btn"
+                    onClick={async () => {
+                      try {
+                        const { data } = await axios.post(
+                          `/api/studio/live-sessions/${session.id}/end`,
+                          {},
+                          { withCredentials: true },
+                        );
+                        setToastType("success");
+                        setToastMessage(
+                          data.message || "Recording saved into this course",
+                        );
+                        setShowToast(true);
+                        if (broadcastInfo?.liveSessionId === session.id) {
+                          setBroadcastInfo(null);
+                        }
+                        await refreshCourses();
+                      } catch (error) {
+                        setToastType("error");
+                        setToastMessage(
+                          error.response?.data?.message ||
+                            "Could not end live session",
+                        );
+                        setShowToast(true);
+                      }
+                    }}
+                  >
+                    End / save
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {broadcastInfo ? (
         <div

@@ -13,6 +13,7 @@ import {
   isLiveLectureEnabled,
 } from "../config/features.js";
 import {
+  ensureStreamWebhook,
   isStreamConfigured,
   isStreamDevMock,
   probeStreamApi,
@@ -289,6 +290,32 @@ const getStudioStreamStatus = async (req, res) => {
     else if (streamConfigured) streamMode = "live";
 
     const probe = await probeStreamApi();
+    const publicBase =
+      process.env.STREAM_WEBHOOK_PUBLIC_URL ||
+      process.env.RAILWAY_SERVICE_ACADEMY_UI_PREVIEW_URL ||
+      process.env.RAILWAY_PUBLIC_DOMAIN ||
+      "";
+    const normalizedBase = String(publicBase)
+      .trim()
+      .replace(/\/$/, "");
+    const webhookUrl = normalizedBase
+      ? normalizedBase.startsWith("http")
+        ? `${normalizedBase}/api/webhooks/cloudflare-stream`
+        : `https://${normalizedBase}/api/webhooks/cloudflare-stream`
+      : null;
+
+    let webhook = { ok: false, skipped: true, message: "Webhook URL not set" };
+    if (webhookUrl && !streamDevMock && probe.ok) {
+      webhook = await ensureStreamWebhook(webhookUrl);
+    } else if (streamDevMock) {
+      webhook = {
+        ok: true,
+        skipped: true,
+        mode: "mock",
+        message: "Webhook registration skipped in mock mode",
+      };
+    }
+
     res.json({
       features: {
         liveLecture: isLiveLectureEnabled(),
@@ -299,6 +326,8 @@ const getStudioStreamStatus = async (req, res) => {
       },
       probe,
       webhookPath: "/api/webhooks/cloudflare-stream",
+      webhookUrl,
+      webhook,
     });
   } catch (error) {
     console.error(error);

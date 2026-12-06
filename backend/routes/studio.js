@@ -28,6 +28,7 @@ import {
   endLiveSession,
   cancelLiveSession,
   simulateMockGoLive,
+  listActiveLiveSessionsForStaff,
 } from "../services/liveSessionService.js";
 
 const router = Router();
@@ -39,6 +40,7 @@ router.get("/stream-status", getStudioStreamStatus);
 router.post("/courses", createStudioCourse);
 router.post("/courses/:courseId/sections", addStudioSection);
 router.post("/courses/:courseId/live-sessions", createLiveSession);
+router.get("/live-sessions/active", listActiveLiveSessionsForStaff);
 router.get("/live-sessions/:id/broadcast", getLiveBroadcastCredentials);
 router.post("/live-sessions/:id/end", endLiveSession);
 router.post("/live-sessions/:id/cancel", cancelLiveSession);
