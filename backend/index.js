@@ -262,7 +262,7 @@ app.post("/api/webhooks/cloudflare-stream", handleStreamLiveWebhook);
 app.get("/api/health", (req, res) => {
   res.json({
     ok: true,
-    dialect: databaseDialect,
+    dialect: databaseDialect(),
     features: {
       liveLecture: isLiveLectureEnabled(),
       streamDevMock: isStreamDevMock(),
