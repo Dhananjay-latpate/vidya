@@ -37,6 +37,7 @@ import {
 } from "../services/entitlement.js";
 import { requireLecturePlayback } from "../middleware/entitlement.js";
 import { issuePlaybackGrant } from "../services/playbackGrant.js";
+import { listActiveLiveSessionsForCourse } from "../services/liveSessionService.js";
 const router = Router();
 
 const filterCourseSyllabus = (courseData, user) => {
@@ -131,13 +132,30 @@ const shiftWebVTT = (content, offset) => {
 
 const streamVideoFile = (req, res, videoPath) => {
   const stat = fs.statSync(videoPath);
-  const fileSize = stat.size;
+  const fileSize = Number(stat.size) || 0;
+  // Empty studio placeholders (live slots) must not crash the process.
+  if (fileSize <= 0) {
+    res.status(404).json({
+      message: "Video bytes are not available on disk for this lecture",
+    });
+    return;
+  }
   const range = req.headers.range;
 
   if (range) {
     const parts = range.replace(/bytes=/, "").split("-");
     const start = parseInt(parts[0], 10);
     const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
+    if (
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      start < 0 ||
+      end < start ||
+      start >= fileSize
+    ) {
+      res.status(416).set("Content-Range", `bytes */${fileSize}`).end();
+      return;
+    }
     const chunkSize = end - start + 1;
 
     const stream = fs.createReadStream(videoPath, { start, end });
@@ -222,6 +240,18 @@ router.post("/playback/grant", isAuthenticated, async (req, res) => {
     res.status(status).json({ message: error.message || "Playback denied" });
   }
 });
+
+router.get(
+  "/live-sessions/active",
+  isAuthenticated,
+  async (req, res, next) => {
+    req.params.courseId = req.query.courseId;
+    if (!req.params.courseId) {
+      return res.status(400).json({ message: "courseId is required" });
+    }
+    return listActiveLiveSessionsForCourse(req, res, next);
+  },
+);
 
 router.get("/", isAuthenticated, async (req, res) => {
   try {
@@ -381,6 +411,16 @@ router.get(
     if (!lecture) {
       return res.status(404).send("Video not found");
     }
+    if (
+      lecture.storageProvider === "stream" ||
+      lecture.mediaStatus === "live" ||
+      lecture.mediaStatus === "processing"
+    ) {
+      return res.status(409).json({
+        message:
+          "This lecture plays via Cloudflare Stream — use POST /api/course/playback/grant",
+      });
+    }
 
     streamVideoFile(req, res, lecture.path);
   }
@@ -396,6 +436,16 @@ router.get(
       const lecture = await findVideoLecture(req.params.LectureId);
       if (!lecture) {
         return res.status(404).send("Video not found");
+      }
+      if (
+        lecture.storageProvider === "stream" ||
+        lecture.mediaStatus === "live" ||
+        lecture.mediaStatus === "processing"
+      ) {
+        return res.status(409).json({
+          message:
+            "Stream-backed lecture — use POST /api/course/playback/grant for live-hls / stream-vod",
+        });
       }
 
       const quality = await getQualityProfiles(lecture.path);
@@ -445,6 +495,17 @@ const openSessionForLecture = async (req, res) => {
   const lecture = await findVideoLecture(req.params.LectureId);
   if (!lecture) {
     res.status(404).send("Video not found");
+    return null;
+  }
+  if (
+    lecture.storageProvider === "stream" ||
+    lecture.mediaStatus === "live" ||
+    lecture.mediaStatus === "processing"
+  ) {
+    res.status(409).json({
+      message:
+        "Stream-backed lecture — use POST /api/course/playback/grant",
+    });
     return null;
   }
 

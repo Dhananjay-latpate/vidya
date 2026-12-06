@@ -21,6 +21,13 @@ import {
   migrateStudioLecture,
   migrateStudioCourseLegacy,
 } from "../services/studioLegacyMigrate.js";
+import {
+  createLiveSession,
+  getLiveBroadcastCredentials,
+  endLiveSession,
+  cancelLiveSession,
+  simulateMockGoLive,
+} from "../services/liveSessionService.js";
 
 const router = Router();
 
@@ -29,6 +36,11 @@ router.use(isAuthenticated, isStaff);
 router.get("/courses", listStudioCourses);
 router.post("/courses", createStudioCourse);
 router.post("/courses/:courseId/sections", addStudioSection);
+router.post("/courses/:courseId/live-sessions", createLiveSession);
+router.get("/live-sessions/:id/broadcast", getLiveBroadcastCredentials);
+router.post("/live-sessions/:id/end", endLiveSession);
+router.post("/live-sessions/:id/cancel", cancelLiveSession);
+router.post("/live-sessions/:id/simulate-live", simulateMockGoLive);
 router.post(
   "/courses/:courseId/lectures/upload/init",
   initStudioDirectUpload,
