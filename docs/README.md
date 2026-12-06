@@ -10,5 +10,6 @@
 | [../tests/load/README.md](../tests/load/README.md) | k6 control-plane load test setup |
 | [cloudflare-r2-railway.md](./cloudflare-r2-railway.md) | Cloudflare R2 bucket, Railway env, worker, health check |
 | [railway-dedicated-media-worker.md](./railway-dedicated-media-worker.md) | Second Railway service for encoding (`VIDYA_PROCESS=media-worker`) |
+| [gpu-burst-encode.md](./gpu-burst-encode.md) | On-demand GPU pod (RunPod/webhook), pay only while encoding |
 
 Load test reports belong in [`load-test-reports/`](./load-test-reports/) after each staging run.

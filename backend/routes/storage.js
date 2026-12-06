@@ -4,6 +4,7 @@ import { isObjectStorageEnabled } from "../config/features.js";
 import { storageConfig } from "../config/storage.js";
 import { putObject, headObject } from "../utils/objectStorage.js";
 import { databaseDialect } from "../config/database.js";
+import { mediaEncodeDispatchMode } from "../services/mediaEncodeDispatch.js";
 
 const router = Router();
 
@@ -29,6 +30,9 @@ router.get("/health", isAdmin, async (_req, res) => {
   const body = {
     database: { dialect: databaseDialect(), ok: true },
     cdn,
+    mediaEncode: {
+      dispatch: mediaEncodeDispatchMode() || "local",
+    },
   };
 
   if (!isObjectStorageEnabled()) {
