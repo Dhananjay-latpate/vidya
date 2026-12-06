@@ -1,8 +1,10 @@
 # Live lecture architecture (VIDYA)
 
-**Status:** Architecture decision — recommended approach for live classes + automatic lecture storage.  
+**Status:** Architecture decision + concrete integration plan.  
 **Date:** 2026-12-06 (Asia/Calcutta)  
 **Related:** [platform-architecture-and-algorithms.md](./platform-architecture-and-algorithms.md), [cloudflare-r2-railway.md](./cloudflare-r2-railway.md), [production-scaling-cost.md](./production-scaling-cost.md)
+
+**Hard product rule:** A live class must land as a normal studio lecture in the **same course**, **same section**, and with the **same title** the teacher entered — identical catalog placement to Teaching uploads today (`resolveUploadTarget` in `studioDirectUpload.js`).
 
 ---
 
@@ -121,86 +123,123 @@ Stream WHIP/WebRTC gives **browser go-live** and sub-second latency, but today:
 
 For VIDYA’s hard requirement — **store the lecture** — v1 teacher ingest must be **RTMPS/SRT** (OBS Studio, mobile RTMP apps, or hardware encoders). Browser WHIP can be a later enhancement once Cloudflare supports recording, or via a separate local MediaRecorder upload after class.
 
-### 4.4 Control-plane lifecycle
+### 4.4 Catalog placement (match Teaching upload)
+
+Today’s upload path (`CourseStudio` → `startUpload` → `initStudioDirectUpload`):
+
+1. Teacher picks **course**, **section**, and **lecture title**.
+2. `resolveUploadTarget` sanitizes the title, assigns the next `NN` number, writes an empty `NN Title.mp4` under the course folder, and `syncCourseDirectory` registers a `Lecture` with `cleanedName` from that title.
+3. Bytes land on R2; worker sets `mediaStatus = ready`.
+
+**Live must reuse that placement contract.**
+
+At **Go live / schedule** time (not after recording):
+
+1. Teacher picks the same three fields: `courseId`, `sectionId`, `title` (plus optional schedule time).
+2. Call shared helper extracted from `resolveUploadTarget` (e.g. `registerStudioLectureSlot({ courseId, sectionId, title, ext: ".mp4", user })`).
+3. Create the **empty catalog row immediately** → `LiveSession.lectureId` is set from minute zero.
+4. Lecture fields while live / processing:
+
+| Field | Value |
+| --- | --- |
+| `SectionId` | Chosen section (same as upload) |
+| `cleanedName` / `originalName` | From teacher title (`NN Title.mp4`) |
+| `publishStatus` | `draft` until VOD ready, then `published` (or teacher toggle) |
+| `mediaStatus` | `live` while broadcasting → `processing` after end → `ready` when replayable |
+| `storageProvider` | `stream` (Path A) or later `s3` after R2 pack (Path B) |
+| `qualityMetadata` | May include `{ streamVideoId, liveSessionId }` |
+
+Students already see the lecture row in the course outline (locked / “Live now” / “Saving…”). When recording is ready, **the same row** becomes playable — no orphan recording and no wrong-course attachment.
+
+### 4.5 Control-plane lifecycle
 
 New entity **`LiveSession`** (do not overload `Lecture.scheduledAt`, which is drip unlock only):
 
 | Field | Purpose |
 | --- | --- |
-| `id`, `courseId`, `sectionId?`, `hostUserId` | Scope + ownership |
-| `title`, `scheduledStartAt` | Catalog / announcements |
+| `id`, `courseId`, `sectionId`, `hostUserId` | Scope + ownership (section required, same as upload) |
+| `title` | Exact lecture title used for catalog naming |
+| `lectureId` | **Required from create** — pre-registered studio lecture |
+| `scheduledStartAt` | Optional schedule |
 | `status` | `scheduled` → `waiting` → `live` → `ending` → `processing_vod` → `ready` \| `failed` |
 | `streamLiveInputId` | Cloudflare Live Input UID |
 | `streamVideoId` | Active / resulting Stream video UID |
-| `lectureId` | Linked catalog lecture once VOD ready |
 | `playbackProvider` | `stream` \| `r2` |
 
 **State machine**
 
 ```text
-teacher creates session
-  → API creates Stream live_input (recording.mode = automatic, requireSignedURLs = true)
-  → status = waiting; return RTMPS url + stream key ONLY to host
+teacher Go live (courseId, sectionId, title)
+  → registerStudioLectureSlot(...)  // SAME placement as upload
+  → create Stream live_input (recording.mode=automatic, requireSignedURLs=true)
+     meta: { vidyaLectureId, vidyaLiveSessionId, courseId, title }
+  → LiveSession { lectureId, status=waiting }
+  → return RTMPS url + stream key ONLY to host
 
 encoder connects
-  → webhook live_input.connected → status = live
-  → students can grant live playback (input id or live video id)
+  → webhook live_input.connected → status=live
+  → Lecture.mediaStatus=live; students grant live-hls for that lectureId
 
 encoder disconnects (timeoutSeconds handles flaps)
-  → webhook live_input.disconnected → status = processing_vod
+  → webhook live_input.disconnected → status=processing_vod
+  → Lecture.mediaStatus=processing  // player: "Saving lecture…"
 
 Stream video state → ready (~60s)
-  → create/update Lecture (publishStatus per teacher preference)
-  → status = ready; player grant switches to VOD mode
+  → UPDATE same Lecture (do not create a second row)
+     mediaStatus=ready, storageProvider=stream, qualityMetadata.streamVideoId=...
+     publishStatus=published (default)
+  → LiveSession.status=ready
+  → grant mode stream-vod for that lectureId
 ```
 
-### 4.5 API surface (additive)
+### 4.6 API surface (additive)
 
-| Method | Path | Role |
-| --- | --- | --- |
-| `POST` | `/api/studio/courses/:id/live-sessions` | Teacher creates session + Stream input |
-| `GET` | `/api/studio/live-sessions/:id/broadcast` | Host-only RTMPS/SRT credentials |
-| `POST` | `/api/studio/live-sessions/:id/end` | Disable input (`enabled: false`) |
-| `GET` | `/api/course/live-sessions/:id` | Student session metadata |
-| `POST` | `/api/course/playback/grant` | Extend: `mode: live-hls` \| `stream-vod` |
-| `POST` | `/api/webhooks/cloudflare-stream` | Connected / disconnected (+ VOD ready polling or event subscriptions) |
+| Method | Path | Body / notes | Role |
+| --- | --- | --- | --- |
+| `POST` | `/api/studio/courses/:courseId/live-sessions` | `{ sectionId, title, scheduledStartAt? }` — creates lecture slot + Stream input | Teacher |
+| `GET` | `/api/studio/live-sessions/:id/broadcast` | Host-only RTMPS/SRT credentials | Teacher |
+| `POST` | `/api/studio/live-sessions/:id/end` | Disable input (`enabled: false`) | Teacher |
+| `GET` | `/api/course/:courseId/live-sessions/active` | Student-facing live rows for a course | Student |
+| `POST` | `/api/course/playback/grant` | Unchanged path; for live lectures returns `live-hls` / `stream-vod` | Student |
+| `POST` | `/api/webhooks/cloudflare-stream` | `connected` / `disconnected`; then poll video ready → finalize lecture | System |
 
-Reuse `Entitlement.assertCanPlay` / course ownership checks before any grant or credential.
+Reuse course ownership + `canPlayLecture` before credentials or grants.
 
-### 4.6 Playback grant modes
+### 4.7 Playback grant modes
 
-Extend `playbackGrant.js` / `VideoPlayer.jsx`:
+Extend `playbackGrant.js` / `VideoPlayer.jsx` — **grant is always by `lectureId`** (same as upload):
 
 | Mode | When | Client |
 | --- | --- | --- |
-| `live-hls` | Session `live` | Signed Stream HLS manifest (Live Input or live video id) |
-| `stream-vod` | Recording ready on Stream | Signed Stream HLS for that video UID |
+| `live-hls` | Linked `LiveSession.status === live` | Signed Stream HLS |
+| `stream-vod` | `mediaStatus === ready` + Stream video id | Signed Stream HLS for recording |
 | existing `hls-cdn` / `hls-api` | Path B after R2 pack | Unchanged |
 
 Seamless UX rules:
 
-1. Same player shell for live and VOD (badge: Live / Processing / Replay).
+1. Same player shell for live and VOD (badge: Live / Saving… / Replay).
 2. On disconnect, show “Saving lecture…”; poll grant until `stream-vod` or R2 ready (≤ ~90s typical).
-3. Auto-reload into replay without navigating away.
-4. Prefer `hls.js` (or equivalent) for non-Safari live ABR; Safari can keep native HLS.
-5. Never put Stream keys or WHIP secrets in student responses.
+3. Auto-reload into replay **on the same lecture route** (`/course/play/:id`).
+4. Prefer `hls.js` for non-Safari live ABR; Safari can keep native HLS.
+5. Never put Stream keys in student responses.
 
-### 4.7 Storage policy
+### 4.8 Storage policy
 
 | Asset | Store where | Why |
 | --- | --- | --- |
+| Catalog row (course / section / title) | Existing `Lecture` under chosen section | Parity with Teaching upload |
 | Live bytes | Stream edge only | No Railway egress |
-| Immediate replay | Stream video UID on `Lecture` | Ready in ~60s |
-| Long-term institute archive (optional) | R2 via MP4 download + existing worker | One catalog with current CDN/grant path |
+| Immediate replay | Stream video UID on **same** `Lecture` | Ready in ~60s |
+| Long-term institute archive (optional Path B) | R2 master + existing worker HLS | One object store with current CDN modes |
 | Metadata / entitlement | Postgres/SQLite | Existing models |
 
-Billing awareness (Stream): recorded minutes + delivered minutes; all Stream Live videos with `recording.mode=automatic` are recorded. Cap session length and `deleteRecordingAfterDays` when appropriate.
+Billing awareness (Stream): recorded minutes + delivered minutes. Cap session length and set `deleteRecordingAfterDays` when appropriate.
 
-### 4.8 Security
+### 4.9 Security
 
 - Host credentials: short-lived UI fetch; rotate keys on leak (`rotate_keys`).
 - Student playback: `requireSignedURLs: true`; bind grants to entitled `userId` + TTL (align with 15‑minute VOD grant).
-- Webhook endpoint: verify Cloudflare notification authenticity; idempotent status updates.
+- Webhook endpoint: verify Cloudflare notification authenticity; idempotent status updates keyed by `liveSessionId` / `lectureId`.
 - Disable live input when teacher ends class so late publishers cannot reopen the room.
 
 ---
@@ -221,32 +260,122 @@ Billing awareness (Stream): recorded minutes + delivered minutes; all Stream Liv
 
 ---
 
-## 6. Implementation phases
+## 6. Integration plan (implementation checklist)
 
-### Phase L0 — Skeleton (no Stream billing required to code)
+This is the ordered build plan. Each phase is shippable behind `FEATURE_LIVE_LECTURE`.
 
-- `LiveSession` model + studio UI “Schedule live class”
-- Grant stub modes; player Live / Processing / Replay chrome
-- Docs + feature flag `FEATURE_LIVE_LECTURE`
+### 6.1 Prerequisites (ops)
 
-### Phase L1 — Stream Live MVP (seamless core)
+| Item | Detail |
+| --- | --- |
+| Cloudflare Stream subscription | Same account as R2 (`5f1f9ca13066f80636e2a411596e9552`) |
+| API token | Account permission: Stream Edit + Stream Read |
+| Railway secrets | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_STREAM_API_TOKEN`, `STREAM_WEBHOOK_SECRET` (or notification destination secret) |
+| Feature flag | `FEATURE_LIVE_LECTURE=true` on API (default false) |
+| Optional | `STREAM_CUSTOMER_CODE` / subdomain for manifest host; `STREAM_SIGNING_KEY_ID` + `STREAM_SIGNING_JWK` for signed playback |
 
-- Create live inputs via Stream API; host broadcast panel (OBS settings)
-- Student live HLS via signed grant
-- Webhooks → status; recording → `Lecture` with `stream-vod`
-- Announcement: “Class is live”
+### 6.2 Shared studio placement helper (do first)
 
-### Phase L2 — Polish
+Extract from `backend/services/studioDirectUpload.js`:
 
-- DVR / catch-up if needed; reconnect UX; low-latency HLS flag for labs that need it
-- Optional Path B: MP4 → R2 → existing media-worker
-- Teacher insights: live attendance count (if exposed) + replay views
+```text
+registerStudioLectureSlot({ courseId, sectionId, title, originalFilename?, user })
+  → assertCourseStaff
+  → sanitize title, next NN under section folder
+  → touch empty file NN Title.mp4
+  → syncCourseDirectory
+  → return { course, section, lecture, filename }
+```
 
-### Phase L3 — Optional tracks
+Use from:
 
-- Browser WHIP when recording is supported, or dual-path MediaRecorder archive
-- RealtimeKit for small interactive seminars
-- livego profile **only** for fully offline Docker self-host builds (not Railway cloud)
+- existing `initStudioDirectUpload` (refactor, behavior unchanged)
+- new `createLiveSession` (live path)
+
+**Acceptance:** Creating a live session inserts a lecture under the chosen course/section with `cleanedName` matching the title, visible in Teaching and the course outline.
+
+### 6.3 Phase L0 — Data model + UI shell (no Stream calls required)
+
+| Work | Files (expected) |
+| --- | --- |
+| `mediaStatus` allow `live` | `Lecture` model + `platformSchema.js` + entitlement “playable while live” |
+| `LiveSession` model | `backend/models/LiveSession.js`, associate Course/Section/Lecture/User |
+| Feature flag | `backend/config/features.js`, `.env.example` |
+| Studio UI | `CourseStudio.jsx`: section + title + **Go live** (mirrors upload fields) |
+| Player chrome | `VideoPlayer.jsx`: badges Live / Saving… / Replay (stub grant) |
+| Routes stubs | `backend/routes/studio.js`, `liveSessionController.js` returning 501 if Stream unset |
+
+**Acceptance:** Teacher can create a “live” lecture slot in the correct course/section/title; students see it listed; no broadcast yet.
+
+### 6.4 Phase L1 — Stream Live MVP (core seamless path)
+
+| Step | Implementation |
+| --- | --- |
+| 1. Stream client | `backend/services/cloudflareStream.js` — create live input, disable input, fetch videos for input, mint signed playback token/URL |
+| 2. Create session | `POST .../live-sessions` → `registerStudioLectureSlot` → create live_input with `meta.vidyaLectureId` → save `LiveSession` |
+| 3. Broadcast panel | Teaching UI shows RTMPS URL + stream key + OBS notes (copy buttons) |
+| 4. Webhooks | `POST /api/webhooks/cloudflare-stream` → map `input_id` → session → `live` / `processing_vod` |
+| 5. Finalize VOD | After disconnect, poll `GET .../live_inputs/:id/videos` until `ready` → **update same Lecture** → `stream-vod` |
+| 6. Grant | `issuePlaybackGrant`: if linked session live → `live-hls`; if Stream ready → `stream-vod` |
+| 7. Player | Consume new modes; poll grant while `processing` |
+| 8. Announce | Optional: auto `Announcement` “Class is live” on connected |
+
+**Acceptance (end-to-end):**
+
+1. Teacher selects course **Algorithms**, section **Week 3**, title **Binary Search Live**.
+2. Goes live via OBS; students in that course open that lecture and watch live.
+3. Teacher ends stream; within ~90s the **same** lecture titled Binary Search Live is replayable in Algorithms → Week 3.
+4. No second lecture row; no wrong course.
+
+### 6.5 Phase L2 — Catalog polish + Path B archive
+
+| Work | Why |
+| --- | --- |
+| Cancel / failed live cleanup | Delete empty slot or mark `failed` like cancelled upload |
+| Duration from Stream | Set `Lecture.duration` when VOD ready; refresh course/section duration |
+| Path B: enable MP4 download → PUT `lectures/{id}/master.mp4` → `markLecturePendingById` | Long-term parity with pure R2 VOD |
+| Reconnect UX | Honor Stream `timeoutSeconds` so brief OBS drops do not split recordings incorrectly |
+| Teacher status chips | Live / Saving / Ready next to lecture in Teaching list |
+
+### 6.6 Phase L3 — Optional
+
+- Browser WHIP when Stream supports recording + HLS, or MediaRecorder backup upload into the **same** pre-created lecture via existing multipart complete.
+- RealtimeKit for small interactive seminars (separate session type).
+- livego only for air-gapped Docker self-host profiles.
+
+### 6.7 Frontend UX (Teaching) — mirror upload
+
+Current upload controls: course card → section select → lecture title → file picker.
+
+Add beside them:
+
+```text
+[ Section ▾ ]  [ Lecture title ________ ]  [ Choose video ]  [ Go live ]
+```
+
+Go live flow:
+
+1. Validate section + title (same rules as upload).
+2. `POST /api/studio/courses/:id/live-sessions`.
+3. Show broadcast modal: RTMPS URL, stream key, “Waiting for OBS…”, End class.
+4. Lecture list row appears immediately with status chip.
+
+Student course UI:
+
+- Outline shows the lecture under the section with Live / Saving… / duration.
+- Play route stays `/course/play/:lectureId`.
+
+### 6.8 Test plan
+
+| Case | Expect |
+| --- | --- |
+| Placement | Live lecture appears under selected section only |
+| Title sanitize | `My / Class?` → safe `cleanedName`; matches upload sanitizer |
+| Entitlement | Non-enrolled cannot grant when `FEATURE_ENROLLMENT` |
+| Owner only | Non-owner teacher cannot start live on another’s course |
+| Finalize idempotent | Double webhook does not create a second lecture |
+| Cancel before connect | Lecture removed or `failed`; Stream input disabled |
+| Player handoff | Same `lectureId` transitions live → processing → stream-vod without navigation |
 
 ---
 
@@ -256,11 +385,14 @@ Billing awareness (Stream): recorded minutes + delivered minutes; all Stream Liv
 - Do not stream live HLS through Express (same anti-pattern as legacy VOD).
 - Do not use WHIP as the only ingest while “store the lecture” is a hard requirement.
 - Do not reuse per-viewer `hlsSession.js` (MAX 3) for live classes.
+- Do not create the catalog `Lecture` only after recording — that risks wrong course/title and breaks outline UX. **Pre-create the slot like upload/init.**
 
 ---
 
 ## 8. Decision record
 
-**ADR:** Adopt **Cloudflare Stream Live (RTMPS + automatic recording + signed HLS)** as VIDYA’s live lecture media plane; keep Railway as control plane; keep R2/media-worker as the VOD archive path; reject livego for cloud production.
+**ADR:** Adopt **Cloudflare Stream Live (RTMPS + automatic recording + signed HLS)** as VIDYA’s live lecture media plane; keep Railway as control plane; keep R2/media-worker as the optional VOD archive path; reject livego for cloud production.
 
-**Success looks like:** Teacher starts OBS with one click-copy of RTMPS settings → students open the course and watch with the same player → within about a minute after class ends, the recording appears as a normal lecture in the course without a manual upload.
+**Catalog rule:** Live sessions **pre-register** a studio `Lecture` via the same course/section/title placement helper as Teaching uploads; the recording **updates that row**, never creates a parallel lecture in another place.
+
+**Success looks like:** Teacher chooses course + section + title → starts OBS with copied RTMPS settings → students watch that lecture live → within about a minute after class ends, **the same titled lecture in that course/section** is available as replay without a manual upload.
