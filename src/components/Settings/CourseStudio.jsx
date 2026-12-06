@@ -10,6 +10,16 @@ const roleLabel = (role) => {
   return "Student";
 };
 
+const copyText = async (value) => {
+  if (!value) return false;
+  try {
+    await navigator.clipboard.writeText(value);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const mediaBadgeClass = (status) => {
   switch (status) {
     case "ready":
@@ -93,7 +103,8 @@ const countLocalDiskLectures = (course) =>
     0,
   ) || 0;
 
-const CourseStudio = () => {
+const CourseStudio = ({ mode = "teaching" } = {}) => {
+  const liveFocus = mode === "live";
   const [courses, setCourses] = useState([]);
   const [mediaRoot, setMediaRoot] = useState("");
   const [courseTitle, setCourseTitle] = useState("");
@@ -108,6 +119,7 @@ const CourseStudio = () => {
   const [loading, setLoading] = useState(true);
   const [liveLectureEnabled, setLiveLectureEnabled] = useState(false);
   const [streamDevMock, setStreamDevMock] = useState(false);
+  const [streamProbeMessage, setStreamProbeMessage] = useState("");
   const [liveBusyCourseId, setLiveBusyCourseId] = useState(null);
   const [broadcastInfo, setBroadcastInfo] = useState(null);
   const broadcastPanelRef = useRef(null);
@@ -115,13 +127,19 @@ const CourseStudio = () => {
   const refreshCourses = async () => {
     setLoading(true);
     try {
-      const { data } = await axios.get("/api/studio/courses", {
-        withCredentials: true,
-      });
+      const [{ data }, status] = await Promise.all([
+        axios.get("/api/studio/courses", { withCredentials: true }),
+        axios
+          .get("/api/studio/stream-status", { withCredentials: true })
+          .catch(() => null),
+      ]);
       setCourses(data.courses || []);
       setMediaRoot(data.mediaRoot || "");
       setLiveLectureEnabled(Boolean(data.features?.liveLecture));
       setStreamDevMock(Boolean(data.features?.streamDevMock));
+      if (status?.data?.probe?.message) {
+        setStreamProbeMessage(status.data.probe.message);
+      }
     } catch (error) {
       console.error(error);
       setToastType("error");
@@ -422,19 +440,51 @@ const CourseStudio = () => {
             <div className="teaching-broadcast-creds">
               <label>
                 OBS Server
-                <input
-                  className="input"
-                  readOnly
-                  value={broadcastInfo.rtmpsUrl}
-                />
+                <div className="teaching-broadcast-cred-row">
+                  <input
+                    className="input"
+                    readOnly
+                    value={broadcastInfo.rtmpsUrl}
+                  />
+                  <button
+                    type="button"
+                    className="teaching-retry-btn"
+                    onClick={async () => {
+                      const ok = await copyText(broadcastInfo.rtmpsUrl);
+                      setToastType(ok ? "success" : "error");
+                      setToastMessage(
+                        ok ? "OBS server copied" : "Could not copy",
+                      );
+                      setShowToast(true);
+                    }}
+                  >
+                    Copy
+                  </button>
+                </div>
               </label>
               <label>
                 OBS Stream key
-                <input
-                  className="input"
-                  readOnly
-                  value={broadcastInfo.rtmpsStreamKey || ""}
-                />
+                <div className="teaching-broadcast-cred-row">
+                  <input
+                    className="input"
+                    readOnly
+                    value={broadcastInfo.rtmpsStreamKey || ""}
+                  />
+                  <button
+                    type="button"
+                    className="teaching-retry-btn"
+                    onClick={async () => {
+                      const ok = await copyText(broadcastInfo.rtmpsStreamKey);
+                      setToastType(ok ? "success" : "error");
+                      setToastMessage(
+                        ok ? "Stream key copied" : "Could not copy",
+                      );
+                      setShowToast(true);
+                    }}
+                  >
+                    Copy
+                  </button>
+                </div>
               </label>
               {broadcastInfo.mock ? (
                 <p className="teaching-hint teaching-hint--compact">
@@ -506,17 +556,20 @@ const CourseStudio = () => {
         </div>
       ) : null}
 
-      <h2 className="settings-title">Teaching</h2>
+      <h2 className="settings-title">{liveFocus ? "Go live" : "Teaching"}</h2>
       <p className="teaching-hint teaching-hint--compact">
-        Create a course, then expand it below to upload lectures
-        {liveLectureEnabled ? " or go live" : ""}. Upload and encoding progress
-        appears in the panel at the bottom of the app.
-        {liveLectureEnabled
+        {liveFocus
+          ? "Pick a course, section, and lecture title, then Go live. The recording lands in that same course/section/title."
+          : `Create a course, then expand it below to upload lectures${
+              liveLectureEnabled ? " or go live" : ""
+            }. Upload and encoding progress appears in the panel at the bottom of the app.`}
+        {!liveFocus && liveLectureEnabled
           ? " Go live uses the same section and title fields as upload."
           : ""}
         {liveLectureEnabled && streamDevMock
           ? " Preview is using Stream mock mode (Simulate live) until Cloudflare Stream is connected."
           : ""}
+        {streamProbeMessage ? ` ${streamProbeMessage}.` : ""}
       </p>
 
       <div className="teaching-create-card teaching-panel-card">
@@ -553,9 +606,12 @@ const CourseStudio = () => {
         <div className="teaching-hint">No courses yet — create one above.</div>
       ) : (
         <ul className="teaching-course-list">
-          {courses.map((course) => (
+          {courses.map((course, index) => (
             <li key={course.id} className="teaching-course-item">
-              <details className="teaching-course-details">
+              <details
+                className="teaching-course-details"
+                open={liveFocus && index === 0 ? true : undefined}
+              >
                 <summary className="teaching-course-summary">
                   {course.cleanedName || course.originalName}
                 </summary>

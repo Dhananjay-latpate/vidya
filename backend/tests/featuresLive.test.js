@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { isLiveLectureEnabled } from "../config/features.js";
-import { isStreamConfigured } from "../services/cloudflareStream.js";
+import {
+  isStreamConfigured,
+  probeStreamApi,
+} from "../services/cloudflareStream.js";
 
 test("FEATURE_LIVE_LECTURE defaults off", () => {
   const previous = process.env.FEATURE_LIVE_LECTURE;
@@ -47,5 +50,18 @@ test("Stream is unconfigured without account credentials", () => {
     else process.env.CLOUDFLARE_STREAM_API_TOKEN = prevToken;
     if (prevMock === undefined) delete process.env.STREAM_DEV_MOCK;
     else process.env.STREAM_DEV_MOCK = prevMock;
+  }
+});
+
+test("probeStreamApi reports mock mode", async () => {
+  const previous = process.env.STREAM_DEV_MOCK;
+  process.env.STREAM_DEV_MOCK = "true";
+  try {
+    const probe = await probeStreamApi();
+    assert.equal(probe.ok, true);
+    assert.equal(probe.mode, "mock");
+  } finally {
+    if (previous === undefined) delete process.env.STREAM_DEV_MOCK;
+    else process.env.STREAM_DEV_MOCK = previous;
   }
 });

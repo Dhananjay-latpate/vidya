@@ -12,7 +12,11 @@ import {
   isLiveArchiveToR2Enabled,
   isLiveLectureEnabled,
 } from "../config/features.js";
-import { isStreamDevMock } from "../services/cloudflareStream.js";
+import {
+  isStreamConfigured,
+  isStreamDevMock,
+  probeStreamApi,
+} from "../services/cloudflareStream.js";
 import { ensureCourseFilesystem } from "../services/studioLectureSlot.js";
 
 const pad2 = (n) => String(n).padStart(2, "0");
@@ -276,10 +280,37 @@ const finalizeLectureUpload = async (req, res) => {
   }
 };
 
+const getStudioStreamStatus = async (req, res) => {
+  try {
+    const streamDevMock = isStreamDevMock();
+    const streamConfigured = isStreamConfigured();
+    let streamMode = "unconfigured";
+    if (streamDevMock) streamMode = "mock";
+    else if (streamConfigured) streamMode = "live";
+
+    const probe = await probeStreamApi();
+    res.json({
+      features: {
+        liveLecture: isLiveLectureEnabled(),
+        streamDevMock,
+        streamConfigured,
+        streamMode,
+        streamArchiveToR2: isLiveArchiveToR2Enabled(),
+      },
+      probe,
+      webhookPath: "/api/webhooks/cloudflare-stream",
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Could not load stream status" });
+  }
+};
+
 export {
   listStudioCourses,
   createStudioCourse,
   addStudioSection,
   prepareLectureUpload,
   finalizeLectureUpload,
+  getStudioStreamStatus,
 };

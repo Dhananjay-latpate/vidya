@@ -2046,6 +2046,22 @@ body:has(.login-container) {
   margin: 0.65rem 0;
 }
 
+.teaching-broadcast-cred-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.teaching-broadcast-cred-row .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.teaching-broadcast-cred-row .teaching-retry-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .teaching-broadcast-creds label {
   display: grid;
   gap: 0.25rem;

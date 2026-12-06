@@ -58,7 +58,7 @@ const Live = () => {
       <>
         <PreNav name={SCREEN_TITLES.live} />
         <div className="screen-shell screen-shell--settings live-screen">
-          <CourseStudio />
+          <CourseStudio mode="live" />
         </div>
       </>
     );

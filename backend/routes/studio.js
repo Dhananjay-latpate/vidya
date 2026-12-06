@@ -7,6 +7,7 @@ import {
   addStudioSection,
   prepareLectureUpload,
   finalizeLectureUpload,
+  getStudioStreamStatus,
 } from "../controllers/studioController.js";
 import {
   patchStudioLecture,
@@ -34,6 +35,7 @@ const router = Router();
 router.use(isAuthenticated, isStaff);
 
 router.get("/courses", listStudioCourses);
+router.get("/stream-status", getStudioStreamStatus);
 router.post("/courses", createStudioCourse);
 router.post("/courses/:courseId/sections", addStudioSection);
 router.post("/courses/:courseId/live-sessions", createLiveSession);

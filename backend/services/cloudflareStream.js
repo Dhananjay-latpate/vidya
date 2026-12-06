@@ -228,6 +228,34 @@ export const listVideosForLiveInput = async (liveInputId) => {
   return streamFetch("GET", `/stream/live_inputs/${liveInputId}/videos`);
 };
 
+/** Lightweight readiness check for Teaching / ops (no secrets returned). */
+export const probeStreamApi = async () => {
+  if (isStreamDevMock()) {
+    return { ok: true, mode: "mock", message: "STREAM_DEV_MOCK is enabled" };
+  }
+  if (!isStreamConfigured()) {
+    return {
+      ok: false,
+      mode: "unconfigured",
+      message:
+        "Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_STREAM_API_TOKEN",
+    };
+  }
+  try {
+    await streamFetch("GET", "/stream/live_inputs?per_page=1", undefined, {
+      retries: 1,
+    });
+    return { ok: true, mode: "live", message: "Cloudflare Stream Live is reachable" };
+  } catch (error) {
+    return {
+      ok: false,
+      mode: "error",
+      status: error.status || 502,
+      message: error.message || "Stream API probe failed",
+    };
+  }
+};
+
 /**
  * High-scale path: mint JWT locally (no Stream API call per viewer).
  * Low-volume fallback: POST /stream/{id}/token
