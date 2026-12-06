@@ -10,6 +10,7 @@ import IndividualCourses from "./pages/IndividualCourses";
 import Dashboard from "./pages/Dashboard";
 import Home from "./pages/Home";
 import LogIn from "./pages/LogIn";
+import NotFound from "./pages/NotFound";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Courses from "./pages/Courses";
 import { useAuth } from "./context/AuthContext";
@@ -29,7 +30,7 @@ const AnimatedRoutes = () => {
               <Route path="/courses" element={<Courses />} />
               <Route
                 path="/category/:id"
-                element={<CourseCategories category={category} />}
+                element={<CourseCategories />}
               />
               <Route path="/course/play/:id" element={<Player />} />
               <Route path="/categories" element={<Categories />} />
@@ -42,7 +43,9 @@ const AnimatedRoutes = () => {
               <Route path="/instructor/:id" element={<IndividualInstrucor />} />
               <Route path="/courses/:id" element={<IndividualCourses />} />
               <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="*" element={<NotFound />} />
             </Route>
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </AnimatePresence>
       </div>

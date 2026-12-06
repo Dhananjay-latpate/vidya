@@ -27,9 +27,10 @@ const Categories = () => {
           withCredentials: true,
         });
         setCategoriesList(data);
-        setLoading(false);
       } catch (error) {
         console.error(error);
+      } finally {
+        setLoading(false);
       }
     };
     fetchCategory();

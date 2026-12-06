@@ -27,9 +27,10 @@ const Instructor = () => {
           withCredentials: true,
         });
         setInstructors(data);
-        setIsLoading(false);
       } catch (error) {
         console.error(error);
+      } finally {
+        setIsLoading(false);
       }
     };
     fetchInstructor();

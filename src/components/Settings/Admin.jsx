@@ -359,6 +359,7 @@ const Admin = () => {
   const closeAddUserModal = () => {
     setIsAddUserModalOpen(false);
     setNewUserName("");
+    setNewUserPassword("");
     setNewUserRole("user");
   };
 
@@ -711,7 +712,7 @@ const Admin = () => {
         const response = await axios.get("/api/drive/drives", {
           withCredentials: true,
         });
-        if (!response.status === 200) throw new Error("Failed to fetch drives");
+        if (response.status !== 200) throw new Error("Failed to fetch drives");
         const { data } = response;
         setDrives(data);
         if (!currentPath && data.length > 0) {
@@ -735,7 +736,7 @@ const Admin = () => {
           `/api/drive/browse?path=${encodeURIComponent(path)}`,
           { withCredentials: true }
         );
-        if (!response.status === 200)
+        if (response.status !== 200)
           throw new Error("Failed to fetch directory contents");
         const { data } = response;
         setItems(data.items);

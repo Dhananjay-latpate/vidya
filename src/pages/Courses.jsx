@@ -17,10 +17,12 @@ const Courses = () => {
         withCredentials: true,
       });
       setCourses(data);
-      setLoading(false);
+      setError(null);
     } catch (error) {
       console.error("Failed to fetch courses:", error);
       setError("Failed to load courses. Please try again later.");
+    } finally {
+      setLoading(false);
     }
   }, []);
 

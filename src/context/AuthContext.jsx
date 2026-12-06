@@ -69,10 +69,14 @@ export const AuthProvider = ({ children }) => {
       }
     } catch (error) {
       setIsSubmitting(false);
-      error.status === 400
-        ? setToastMessage("cridentials can't be empty")
-        : setToastMessage("error registering");
-      error.status === 401 && setToastMessage("Invalid Credentials");
+      const status = error.response?.status;
+      if (status === 400) {
+        setToastMessage("Credentials can't be empty");
+      } else if (status === 401) {
+        setToastMessage("Invalid credentials");
+      } else {
+        setToastMessage("Could not log in. Please try again.");
+      }
       setToastType("error");
       setShowToast(true);
       console.error(error);

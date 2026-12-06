@@ -6,6 +6,7 @@ import {
   VideoSolid,
 } from "../../assets";
 import { BRAND } from "../../config/brand.js";
+import { useAuth } from "../../context/AuthContext";
 import {
   BOTTOM_NAV_ITEMS,
   isNavPathActive,
@@ -22,9 +23,10 @@ const BOTTOM_ICONS = {
 const BottomNav = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { pathname } = location;
 
-  if (shouldHideBottomNav(pathname)) {
+  if (!user || shouldHideBottomNav(pathname)) {
     return null;
   }
 
