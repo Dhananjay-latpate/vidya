@@ -1876,6 +1876,36 @@ select option {
   color: #a01818;
 }
 
+.teaching-badge--duration {
+  background: rgba(69, 49, 45, 0.08);
+  color: #45312d;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+.playlist-live-chip {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.08rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.playlist-live-chip--live {
+  background: rgba(200, 40, 40, 0.14);
+  color: #a01818;
+}
+
+.playlist-live-chip--saving {
+  background: rgba(80, 120, 255, 0.15);
+  color: #3050c0;
+}
+
 .teaching-action-row {
   display: flex;
   flex-wrap: wrap;

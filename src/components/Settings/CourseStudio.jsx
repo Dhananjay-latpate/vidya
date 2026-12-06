@@ -29,14 +29,18 @@ const mediaBadgeClass = (status) => {
   }
 };
 
-const mediaBadgeLabel = (status) => {
+const mediaBadgeLabel = (status, lecture) => {
   switch (status) {
     case "ready":
       return "Ready";
     case "processing":
-      return "Encoding";
+      return lecture?.storageProvider === "stream" ||
+        lecture?.qualityMetadata?.liveSessionId ||
+        lecture?.qualityMetadata?.streamVideoId
+        ? "Saving"
+        : "Encoding";
     case "pending":
-      return "Queued";
+      return lecture?.qualityMetadata?.archive ? "Archiving" : "Queued";
     case "uploading":
       return "Uploading";
     case "live":
@@ -46,6 +50,27 @@ const mediaBadgeLabel = (status) => {
     default:
       return status || "Local";
   }
+};
+
+const storageBadgeLabel = (lecture) => {
+  if (lecture?.storageProvider === "stream") {
+    if (lecture.mediaStatus === "live") return "Stream Live";
+    if (lecture.mediaStatus === "processing") return "Stream";
+    if (lecture.qualityMetadata?.archive?.status === "queued") {
+      return "Stream → R2";
+    }
+    return "Stream";
+  }
+  if (lecture?.hlsManifestKey) return "Cloud HLS";
+  if (isLocalDiskLecture(lecture)) return "Local disk";
+  return null;
+};
+
+const formatLectureDuration = (seconds) => {
+  const value = Number(seconds) || 0;
+  if (value <= 0) return null;
+  if (value < 60) return `${Math.round(value)}s`;
+  return `${(value / 60).toFixed(1)}min`;
 };
 
 const canRetryMedia = (status) =>
@@ -635,24 +660,27 @@ const CourseStudio = () => {
                             {lecture.cleanedName || lecture.originalName}
                           </span>
                           <span className={mediaBadgeClass(lecture.mediaStatus)}>
-                            {mediaBadgeLabel(lecture.mediaStatus)}
+                            {mediaBadgeLabel(lecture.mediaStatus, lecture)}
                           </span>
+                          {formatLectureDuration(lecture.duration) ? (
+                            <span className="teaching-badge teaching-badge--duration">
+                              {formatLectureDuration(lecture.duration)}
+                            </span>
+                          ) : null}
                           {lecture.publishStatus === "draft" ? (
                             <span className="teaching-badge teaching-badge--draft">
                               Draft
                             </span>
                           ) : null}
-                          {lecture.storageProvider === "stream" ? (
-                            <span className="teaching-badge teaching-badge--cloud">
-                              Stream Live
-                            </span>
-                          ) : isLocalDiskLecture(lecture) ? (
-                            <span className="teaching-badge teaching-badge--local">
-                              Local disk
-                            </span>
-                          ) : lecture.hlsManifestKey ? (
-                            <span className="teaching-badge teaching-badge--cloud">
-                              Cloud HLS
+                          {storageBadgeLabel(lecture) ? (
+                            <span
+                              className={
+                                isLocalDiskLecture(lecture)
+                                  ? "teaching-badge teaching-badge--local"
+                                  : "teaching-badge teaching-badge--cloud"
+                              }
+                            >
+                              {storageBadgeLabel(lecture)}
                             </span>
                           ) : null}
                         </div>

@@ -1,5 +1,9 @@
 import { Lecture, LiveSession } from "../models/index.js";
 import {
+  isLiveArchiveToR2Enabled,
+  streamDisconnectGraceMs,
+} from "../config/features.js";
+import {
   findReadyRecording,
   isStreamConfigured,
 } from "./cloudflareStream.js";
@@ -7,8 +11,20 @@ import {
   updateCourseDuration,
   updateSectionDuration,
 } from "../controllers/courseController.js";
+import { archiveLiveLectureToR2 } from "./liveSessionArchive.js";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** In-process reconnect grace timers (per live input). */
+const disconnectTimers = new Map();
+
+export const clearDisconnectGrace = (streamLiveInputId) => {
+  const timer = disconnectTimers.get(streamLiveInputId);
+  if (timer) {
+    clearTimeout(timer);
+    disconnectTimers.delete(streamLiveInputId);
+  }
+};
 
 export const finalizeLiveSessionRecording = async (
   liveSessionId,
@@ -50,7 +66,6 @@ export const finalizeLiveSessionRecording = async (
 
   if (!recording) {
     // Keep processing_vod so webhooks / a later End retry can still finalize.
-    // Hard-failing here would strand large classes when Stream is slow.
     await session.update({ status: "processing_vod" });
     if (session.lecture) {
       await session.lecture.update({
@@ -93,6 +108,12 @@ export const finalizeLiveSessionRecording = async (
     if (session.CourseId) await updateCourseDuration(session.CourseId);
   }
 
+  if (isLiveArchiveToR2Enabled()) {
+    archiveLiveLectureToR2(session.LectureId, recording.uid).catch((error) => {
+      console.error("[live-session] archive after finalize:", error);
+    });
+  }
+
   return {
     ok: true,
     lectureId: session.LectureId,
@@ -107,6 +128,10 @@ export const markLiveSessionConnected = async (streamLiveInputId) => {
     include: [{ model: Lecture, as: "lecture" }],
   });
   if (!session) return null;
+
+  // OBS reconnect within Stream timeoutSeconds — cancel pending finalize.
+  clearDisconnectGrace(streamLiveInputId);
+
   await session.update({ status: "live" });
   if (session.lecture) {
     await session.lecture.update({
@@ -117,23 +142,69 @@ export const markLiveSessionConnected = async (streamLiveInputId) => {
   return session;
 };
 
-export const markLiveSessionDisconnected = async (streamLiveInputId) => {
+export const markLiveSessionDisconnected = async (
+  streamLiveInputId,
+  { immediate = false } = {},
+) => {
   const session = await LiveSession.findOne({
     where: { streamLiveInputId },
     include: [{ model: Lecture, as: "lecture" }],
   });
   if (!session) return null;
-  if (session.status === "ready") return session;
-  await session.update({ status: "processing_vod" });
+  if (session.status === "ready" || session.status === "failed") {
+    return session;
+  }
+
+  const graceMs = immediate ? 0 : streamDisconnectGraceMs();
+
+  if (graceMs <= 0) {
+    clearDisconnectGrace(streamLiveInputId);
+    await session.update({ status: "processing_vod" });
+    if (session.lecture) {
+      await session.lecture.update({
+        mediaStatus: "processing",
+        processingError: null,
+      });
+    }
+    finalizeLiveSessionRecording(session.id).catch((error) => {
+      console.error("[live-session] finalize after disconnect:", error);
+    });
+    return session;
+  }
+
+  // Brief OBS drops stay "ending" (still treat as live for grants) until grace.
+  await session.update({ status: "ending" });
   if (session.lecture) {
     await session.lecture.update({
-      mediaStatus: "processing",
+      mediaStatus: "live",
       processingError: null,
     });
   }
-  // Fire-and-forget finalize; callers may also await explicitly.
-  finalizeLiveSessionRecording(session.id).catch((error) => {
-    console.error("[live-session] finalize after disconnect:", error);
-  });
+
+  clearDisconnectGrace(streamLiveInputId);
+  const timer = setTimeout(async () => {
+    disconnectTimers.delete(streamLiveInputId);
+    try {
+      const latest = await LiveSession.findOne({
+        where: { streamLiveInputId },
+        include: [{ model: Lecture, as: "lecture" }],
+      });
+      if (!latest || latest.status === "ready" || latest.status === "live") {
+        return;
+      }
+      await latest.update({ status: "processing_vod" });
+      if (latest.lecture) {
+        await latest.lecture.update({
+          mediaStatus: "processing",
+          processingError: null,
+        });
+      }
+      await finalizeLiveSessionRecording(latest.id);
+    } catch (error) {
+      console.error("[live-session] grace finalize:", error);
+    }
+  }, graceMs);
+  disconnectTimers.set(streamLiveInputId, timer);
+
   return session;
 };

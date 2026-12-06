@@ -335,13 +335,15 @@ Use from:
 
 ### 6.5 Phase L2 — Catalog polish + Path B archive
 
-| Work | Why |
+**Status: implemented** (enable Path B with `STREAM_ARCHIVE_TO_R2=true` + R2 credentials).
+
+| Work | Implementation |
 | --- | --- |
-| Cancel / failed live cleanup | Delete empty slot or mark `failed` like cancelled upload |
-| Duration from Stream | Set `Lecture.duration` when VOD ready; refresh course/section duration |
-| Path B: enable MP4 download → PUT `lectures/{id}/master.mp4` → `markLecturePendingById` | Long-term parity with pure R2 VOD |
-| Reconnect UX | Honor Stream `timeoutSeconds` so brief OBS drops do not split recordings incorrectly |
-| Teacher status chips | Live / Saving / Ready next to lecture in Teaching list |
+| Cancel / failed live cleanup | Cancel deletes empty slot; failed keeps lecture with error; End is idempotent |
+| Duration from Stream | Finalize writes `Lecture.duration` + refreshes section/course totals; Teaching shows duration chip |
+| Path B archive | `liveSessionArchive.js` — Stream MP4 download → R2 `lectures/{id}/master.mp4` → media-worker HLS; grant stays `stream-vod` until HLS ready |
+| Reconnect UX | Disconnect webhook → `ending` for `STREAM_TIMEOUT_SECONDS`, reconnect cancels finalize; End class skips grace |
+| Teacher / student chips | Teaching: Live / Saving / Ready + Stream badge; playlist: Live / Saving chips |
 
 ### 6.6 Phase L3 — Optional
 

@@ -25,6 +25,7 @@ import {
   isStreamDevMock,
 } from "./cloudflareStream.js";
 import {
+  clearDisconnectGrace,
   finalizeLiveSessionRecording,
   markLiveSessionConnected,
   markLiveSessionDisconnected,
@@ -306,6 +307,10 @@ export const endLiveSession = async (req, res) => {
       return res.status(400).json({ message: "Session is already closed" });
     }
 
+    if (session.streamLiveInputId) {
+      clearDisconnectGrace(session.streamLiveInputId);
+    }
+
     if (session.streamLiveInputId && isStreamConfigured()) {
       try {
         await disableLiveInput(session.streamLiveInputId);
@@ -356,6 +361,10 @@ export const cancelLiveSession = async (req, res) => {
       return res.status(400).json({
         message: "Recording is ready — cancel is not available",
       });
+    }
+
+    if (session.streamLiveInputId) {
+      clearDisconnectGrace(session.streamLiveInputId);
     }
 
     if (session.streamLiveInputId && isStreamConfigured()) {

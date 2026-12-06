@@ -309,5 +309,51 @@ export const findReadyRecording = async (liveInputId) => {
   return live || null;
 };
 
+const mockDownloads = new Map();
+
+export const requestMp4Download = async (videoId) => {
+  if (isStreamDevMock()) {
+    const url = `${customerHost()}/${videoId}/downloads/default.mp4`;
+    mockDownloads.set(videoId, {
+      default: { status: "ready", url, percentComplete: 100 },
+    });
+    return mockDownloads.get(videoId);
+  }
+  return streamFetch("POST", `/stream/${videoId}/downloads`);
+};
+
+export const getMp4Download = async (videoId) => {
+  if (isStreamDevMock()) {
+    return (
+      mockDownloads.get(videoId) || {
+        default: { status: "error", url: null, percentComplete: 0 },
+      }
+    );
+  }
+  return streamFetch("GET", `/stream/${videoId}/downloads`);
+};
+
+export const waitForMp4DownloadUrl = async (
+  videoId,
+  { attempts = 20, delayMs = 3000 } = {},
+) => {
+  await requestMp4Download(videoId);
+  for (let i = 0; i < attempts; i += 1) {
+    const downloads = await getMp4Download(videoId);
+    const row = downloads?.default;
+    if (row?.status === "ready" && row?.url) {
+      return row.url;
+    }
+    if (row?.status === "error") {
+      throw streamError("Stream MP4 download failed", 502);
+    }
+    await sleep(delayMs);
+  }
+  throw streamError("Stream MP4 download was not ready in time", 504);
+};
+
 /** Test helper — clear in-memory mock inputs between tests. */
-export const __resetStreamMockStore = () => mockStore.clear();
+export const __resetStreamMockStore = () => {
+  mockStore.clear();
+  mockDownloads.clear();
+};

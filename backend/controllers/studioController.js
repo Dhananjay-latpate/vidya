@@ -76,6 +76,7 @@ const listStudioCourses = async (_req, res) => {
                 "mediaStatus",
                 "publishStatus",
                 "processingError",
+                "duration",
                 "hlsManifestKey",
                 "objectKey",
                 "storageProvider",

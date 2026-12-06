@@ -35,7 +35,7 @@ export const issuePlaybackGrant = async (user, lectureId) => {
     (lecture.mediaStatus === "live" || lecture.mediaStatus === "processing")
   ) {
     if (
-      liveSession.status === "live" &&
+      (liveSession.status === "live" || liveSession.status === "ending") &&
       liveSession.streamLiveInputId &&
       isStreamConfigured()
     ) {
@@ -61,7 +61,10 @@ export const issuePlaybackGrant = async (user, lectureId) => {
           expiresAt,
           status: liveSession.status,
           mediaStatus: lecture.mediaStatus,
-          message: "Live stream is starting — retry in a moment.",
+          message:
+            liveSession.status === "ending"
+              ? "Reconnecting — lecture continues shortly…"
+              : "Live stream is starting — retry in a moment.",
         };
       }
     }
@@ -77,32 +80,16 @@ export const issuePlaybackGrant = async (user, lectureId) => {
         liveSession.status === "processing_vod" ||
         lecture.mediaStatus === "processing"
           ? "Saving lecture into this course…"
-          : "Waiting for the teacher to start broadcasting.",
+          : liveSession.status === "ending"
+            ? "Reconnecting — lecture continues shortly…"
+            : "Waiting for the teacher to start broadcasting.",
     };
   }
 
   const streamVideoId =
     lecture.qualityMetadata?.streamVideoId || liveSession?.streamVideoId;
 
-  if (
-    lecture.storageProvider === "stream" &&
-    lecture.mediaStatus === "ready" &&
-    streamVideoId &&
-    isStreamConfigured()
-  ) {
-    const signed = await mintSignedPlaybackToken(
-      streamVideoId,
-      config.signTtlSeconds,
-    );
-    return {
-      mode: "stream-vod",
-      lectureId: lecture.id,
-      streamVideoId,
-      manifestUrl: signed.manifestUrl,
-      expiresAt: signed.expiresAt || expiresAt,
-    };
-  }
-
+  // Prefer packed R2 HLS once Path B archive finishes.
   if (
     isObjectStorageEnabled() &&
     lecture.hlsManifestKey &&
@@ -125,6 +112,34 @@ export const issuePlaybackGrant = async (user, lectureId) => {
       expiresAt,
       qualities: lecture.qualityMetadata || null,
       lectureId: lecture.id,
+    };
+  }
+
+  // Stream VOD (including while Path B archive is still packing to R2).
+  if (
+    streamVideoId &&
+    isStreamConfigured() &&
+    (lecture.storageProvider === "stream" ||
+      lecture.qualityMetadata?.archive ||
+      lecture.mediaStatus === "ready" ||
+      lecture.mediaStatus === "pending" ||
+      lecture.mediaStatus === "processing")
+  ) {
+    const signed = await mintSignedPlaybackToken(
+      streamVideoId,
+      config.signTtlSeconds,
+    );
+    return {
+      mode: "stream-vod",
+      lectureId: lecture.id,
+      streamVideoId,
+      manifestUrl: signed.manifestUrl,
+      expiresAt: signed.expiresAt || expiresAt,
+      archiving: Boolean(
+        lecture.qualityMetadata?.archive &&
+          !lecture.hlsManifestKey &&
+          lecture.mediaStatus !== "ready",
+      ),
     };
   }
 
