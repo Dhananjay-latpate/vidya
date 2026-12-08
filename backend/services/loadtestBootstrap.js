@@ -36,6 +36,7 @@ export const bootstrapLoadtestFixtures = async ({ password } = {}) => {
   });
 
   let cloudHls = true;
+  let queuedForHls = [];
   if (!lectures.length) {
     cloudHls = false;
     lectures = await Lecture.findAll({
@@ -44,6 +45,26 @@ export const bootstrapLoadtestFixtures = async ({ password } = {}) => {
       order: [["updatedAt", "DESC"]],
       limit: 5,
     });
+
+    // Best-effort: if masters already sit on R2, ask the media-worker to pack HLS.
+    for (const lecture of lectures) {
+      if (lecture.objectKey && !lecture.hlsManifestKey) {
+        await lecture.update({
+          mediaStatus: "pending",
+          processingError: null,
+          mediaClaimToken: null,
+          mediaClaimedAt: null,
+        });
+        queuedForHls.push(lecture.id);
+      }
+    }
+
+    if (queuedForHls.length) {
+      lectures = await Lecture.findAll({
+        where: { id: { [Op.in]: queuedForHls } },
+        include: lectureInclude,
+      });
+    }
   }
 
   if (!lectures.length) {
@@ -89,7 +110,12 @@ export const bootstrapLoadtestFixtures = async ({ password } = {}) => {
     primaryLectureId: primary.id,
     primaryCourseId: courseId || null,
     cloudHls,
-    preferredGrantModeHint: cloudHls ? "hls-cdn" : "legacy-or-stream",
+    queuedForHls,
+    preferredGrantModeHint: cloudHls
+      ? "hls-cdn"
+      : queuedForHls.length
+        ? "encoding"
+        : "legacy-or-stream",
     lectures: lectures.map((lecture) => ({
       id: lecture.id,
       name: lecture.cleanedName,
