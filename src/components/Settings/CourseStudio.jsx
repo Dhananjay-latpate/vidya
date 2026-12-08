@@ -255,6 +255,58 @@ const CourseStudio = ({ mode = "teaching" } = {}) => {
     }
   };
 
+  const deleteLecture = async (lectureId, name) => {
+    const label = name || "this lecture";
+    if (
+      !window.confirm(
+        `Delete “${label}”? Students will lose access to this video.`,
+      )
+    ) {
+      return;
+    }
+    try {
+      await axios.delete(`/api/studio/lectures/${lectureId}`, {
+        withCredentials: true,
+      });
+      setToastType("success");
+      setToastMessage(`Deleted “${label}”`);
+      setShowToast(true);
+      await refreshCourses();
+    } catch (error) {
+      setToastType("error");
+      setToastMessage(
+        error.response?.data?.message || "Could not delete lecture",
+      );
+      setShowToast(true);
+    }
+  };
+
+  const deleteCourse = async (courseId, name) => {
+    const label = name || "this course";
+    if (
+      !window.confirm(
+        `Delete course “${label}” and all its lectures? This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+    try {
+      await axios.delete(`/api/studio/courses/${courseId}`, {
+        withCredentials: true,
+      });
+      setToastType("success");
+      setToastMessage(`Deleted course “${label}”`);
+      setShowToast(true);
+      await refreshCourses();
+    } catch (error) {
+      setToastType("error");
+      setToastMessage(
+        error.response?.data?.message || "Could not delete course",
+      );
+      setShowToast(true);
+    }
+  };
+
   const createCourse = async () => {
     if (!courseTitle.trim()) {
       setToastType("error");
@@ -719,6 +771,19 @@ const CourseStudio = ({ mode = "teaching" } = {}) => {
                   >
                     Add section
                   </motion.button>
+                  <motion.button
+                    type="button"
+                    className="teaching-delete-btn"
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() =>
+                      deleteCourse(
+                        course.id,
+                        course.cleanedName || course.originalName,
+                      )
+                    }
+                  >
+                    Delete course
+                  </motion.button>
                   {countLocalDiskLectures(course) > 0 ? (
                     <motion.button
                       type="button"
@@ -875,6 +940,21 @@ const CourseStudio = ({ mode = "teaching" } = {}) => {
                                 }
                               >
                                 Retry encoding
+                              </motion.button>
+                            ) : null}
+                            {lecture.mediaStatus !== "live" ? (
+                              <motion.button
+                                type="button"
+                                className="teaching-delete-btn teaching-delete-btn--compact"
+                                whileTap={{ scale: 0.97 }}
+                                onClick={() =>
+                                  deleteLecture(
+                                    lecture.id,
+                                    lecture.cleanedName || lecture.originalName,
+                                  )
+                                }
+                              >
+                                Delete
                               </motion.button>
                             ) : null}
                           </div>

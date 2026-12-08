@@ -11,6 +11,9 @@ import {
   Section,
   Course,
   PathFile,
+  CourseProgress,
+  TagsAndBookmark,
+  LiveSession,
 } from "../models/index.js";
 import {
   MIN_MEDIA_PROBE_BYTES,
@@ -756,9 +759,45 @@ const collectPathIdsForCourse = async (courseId) => {
 const deleteCourse = async (courseId) => {
   const pathIdsToDelete = await collectPathIdsForCourse(courseId);
 
-  const course = await Course.findByPk(courseId);
+  const course = await Course.findByPk(courseId, {
+    include: [
+      {
+        model: Section,
+        as: "sections",
+        include: [{ model: Lecture, as: "lectures" }],
+      },
+    ],
+  });
+
   if (course) {
+    // Clear non-cascading lecture refs so destroy does not hit FK errors
+    // after videos exist (progress / bookmarks / live rows).
+    for (const section of course.sections || []) {
+      for (const lecture of section.lectures || []) {
+        await CourseProgress.update(
+          { LectureId: null },
+          { where: { LectureId: lecture.id } },
+        );
+        await TagsAndBookmark.destroy({ where: { lectureId: lecture.id } });
+        await LiveSession.destroy({ where: { LectureId: lecture.id } });
+      }
+    }
+
+    const directory = course.directory;
     await course.destroy();
+
+    await User.update(
+      { featuredCourse: null },
+      { where: { featuredCourse: courseId } },
+    );
+
+    if (directory && fs.existsSync(directory)) {
+      try {
+        await fsp.rm(directory, { recursive: true, force: true });
+      } catch (error) {
+        console.warn("[deleteCourse] directory cleanup:", error.message);
+      }
+    }
   }
 
   if (pathIdsToDelete.length > 0) {
@@ -897,6 +936,8 @@ export {
   register,
   addCourseFolder,
   deleteFolder,
+  deleteCourse,
+  collectPathIdsForCourse,
   normalizePath,
   scanForDirectory,
   syncCourseDirectory,

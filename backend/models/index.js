@@ -103,6 +103,8 @@ CourseProgress.belongsTo(Course, { foreignKey: "CourseId", as: "course" });
 Lecture.hasMany(CourseProgress, {
   foreignKey: "LectureId",
   as: "courseprogresses",
+  onDelete: "SET NULL",
+  hooks: true,
 });
 CourseProgress.belongsTo(Lecture, { foreignKey: "LectureId", as: "lecture" });
 

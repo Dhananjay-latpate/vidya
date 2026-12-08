@@ -23,6 +23,10 @@ import {
   migrateStudioCourseLegacy,
 } from "../services/studioLegacyMigrate.js";
 import {
+  deleteStudioCourse,
+  deleteStudioLecture,
+} from "../services/studioContentDelete.js";
+import {
   createLiveSession,
   getLiveBroadcastCredentials,
   endLiveSession,
@@ -72,8 +76,10 @@ router.post(
 
 router.get("/lectures/:lectureId/status", getStudioLectureStatus);
 router.post("/lectures/:lectureId/cancel-upload", cancelStudioDirectUpload);
+router.delete("/lectures/:lectureId", deleteStudioLecture);
 router.patch("/lectures/:lectureId", patchStudioLecture);
 router.post("/lectures/:lectureId/migrate", migrateStudioLecture);
 router.post("/courses/:courseId/migrate", migrateStudioCourseLegacy);
+router.delete("/courses/:courseId", deleteStudioCourse);
 
 export default router;

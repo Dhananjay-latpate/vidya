@@ -408,6 +408,42 @@ export const waitForMp4DownloadUrl = async (
   throw streamError("Stream MP4 download was not ready in time", 504);
 };
 
+/** Best-effort delete of a Stream VOD / recording by uid. */
+export const deleteStreamVideo = async (videoId) => {
+  if (!videoId) return { skipped: true };
+  if (isStreamDevMock()) {
+    mockDownloads.delete(videoId);
+    return { skipped: false, mock: true };
+  }
+  if (!isStreamConfigured()) return { skipped: true };
+  try {
+    await streamFetch("DELETE", `/stream/${videoId}`, undefined, { retries: 1 });
+    return { skipped: false };
+  } catch (error) {
+    if (error.status === 404) return { skipped: false, missing: true };
+    throw error;
+  }
+};
+
+/** Best-effort delete of a live input (and its recordings when supported). */
+export const deleteLiveInput = async (liveInputId) => {
+  if (!liveInputId) return { skipped: true };
+  if (isStreamDevMock()) {
+    mockStore.delete(liveInputId);
+    return { skipped: false, mock: true };
+  }
+  if (!isStreamConfigured()) return { skipped: true };
+  try {
+    await streamFetch("DELETE", `/stream/live_inputs/${liveInputId}`, undefined, {
+      retries: 1,
+    });
+    return { skipped: false };
+  } catch (error) {
+    if (error.status === 404) return { skipped: false, missing: true };
+    throw error;
+  }
+};
+
 /** Test helper — clear in-memory mock inputs between tests. */
 export const __resetStreamMockStore = () => {
   mockStore.clear();

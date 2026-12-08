@@ -2063,6 +2063,12 @@ body:has(.login-container) {
   white-space: nowrap;
 }
 
+.screen-shell--settings .teaching-delete-btn {
+  border-color: rgba(198, 40, 40, 0.4);
+  background: rgba(198, 40, 40, 0.08);
+  color: var(--academy-red);
+}
+
 .teaching-broadcast-creds label {
   display: grid;
   gap: 0.25rem;
