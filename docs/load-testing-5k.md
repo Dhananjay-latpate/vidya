@@ -162,9 +162,15 @@ While dual-read enabled, 200 concurrent viewers on **legacy disk-backed** lectur
 
 ### 5.1 API control plane — k6
 
-Location: [`tests/load/k6-api-control-plane.js`](../tests/load/k6-api-control-plane.js).
+| Script | Purpose |
+| --- | --- |
+| [`tests/load/k6-api-control-plane.js`](../tests/load/k6-api-control-plane.js) | Login + real `POST /api/course/playback/grant` + progress + home (S4) |
+| [`tests/load/k6-authorize-bell.js`](../tests/load/k6-authorize-bell.js) | Class-start authorize spike (S5) |
+| [`tests/load/k6-hls-playback.js`](../tests/load/k6-hls-playback.js) | Manifest + segment loop; `K6_REQUIRE_CDN=true` for offload proof |
+| [`scripts/prove-scale.mjs`](../scripts/prove-scale.mjs) | Writes readiness PASS/FAIL report from `/api/health` |
+| [`scripts/load-stage.sh`](../scripts/load-stage.sh) | L0–L6 practical ramp |
 
-Covers login, playback authorization placeholder routes, qualities metadata, and progress posts. Configure `BASE_URL`, credentials, and lecture IDs via environment variables.
+Configure `BASE_URL`, credentials, and lecture IDs via environment variables. See [`tests/load/README.md`](../tests/load/README.md) and [`production-scale-runbook.md`](./production-scale-runbook.md).
 
 Install [k6](https://grafana.com/docs/k6/latest/set-up/install-k6/) and run scenarios S4 and S5.
 

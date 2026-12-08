@@ -27,12 +27,12 @@ import {
   isLiveLectureEnabled,
   isObjectStorageEnabled,
 } from "./config/features.js";
-import {
-  isStreamConfigured,
-  isStreamDevMock,
-} from "./services/cloudflareStream.js";
 import { populateUser } from "./middleware/owner.js";
 import { ensurePlatformSchema } from "./utils/platformSchema.js";
+import {
+  buildScaleHealth,
+  pingDatabase,
+} from "./services/scaleHealth.js";
 import { promises as fsp } from "fs";
 import path from "path";
 import { ASSETS_PATH, MEDIA_LIBRARY_PATH, WEB_PATH, PORT } from "./config/path.js";
@@ -261,26 +261,24 @@ app.use("/api/announcements", announcementRoutes);
 app.use("/api/admin/storage", storageRoutes);
 app.post("/api/webhooks/cloudflare-stream", handleStreamLiveWebhook);
 
-/** Public status for preview monitoring (no secrets). */
-app.get("/api/health", (req, res) => {
-  const streamDevMock = isStreamDevMock();
-  const streamConfigured = isStreamConfigured();
-  let streamMode = "unconfigured";
-  if (streamDevMock) streamMode = "mock";
-  else if (streamConfigured) streamMode = "live";
-
-  res.json({
-    ok: true,
-    dialect: databaseDialect(),
-    features: {
-      liveLecture: isLiveLectureEnabled(),
-      streamDevMock,
-      streamConfigured,
-      streamMode,
-      streamArchiveToR2: isLiveArchiveToR2Enabled(),
-      objectStorage: isObjectStorageEnabled(),
-    },
-  });
+/** Public status for preview / load-test proof (no secrets). */
+app.get("/api/health", async (_req, res) => {
+  try {
+    await pingDatabase();
+    const health = await buildScaleHealth();
+    res.json(health);
+  } catch (error) {
+    res.status(503).json({
+      ok: false,
+      error: error.message || "Health check failed",
+      dialect: databaseDialect(),
+      features: {
+        liveLecture: isLiveLectureEnabled(),
+        objectStorage: isObjectStorageEnabled(),
+        streamArchiveToR2: isLiveArchiveToR2Enabled(),
+      },
+    });
+  }
 });
 
 app.get("/isFirstStartUp", async (req, res) => {

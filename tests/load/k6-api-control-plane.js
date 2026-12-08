@@ -1,5 +1,6 @@
 import http from "k6/http";
 import { check, sleep } from "k6";
+import { Counter, Trend } from "k6/metrics";
 
 const BASE_URL = __ENV.BASE_URL;
 const USERNAME = __ENV.K6_USERNAME;
@@ -8,6 +9,10 @@ const LECTURE_ID = __ENV.K6_LECTURE_ID;
 const COURSE_ID = __ENV.K6_COURSE_ID || "";
 const VUS = Number(__ENV.K6_VUS || 100);
 const DURATION = __ENV.K6_DURATION || "5m";
+const RAMP = __ENV.K6_RAMP || "2m";
+
+const grantMode = new Counter("playback_grant_mode");
+const grantDuration = new Trend("playback_grant_ms", true);
 
 if (!BASE_URL || !USERNAME || !PASSWORD || !LECTURE_ID) {
   throw new Error(
@@ -21,8 +26,8 @@ export const options = {
       executor: "ramping-vus",
       startVUs: 0,
       stages: [
-        { duration: "2m", target: Math.min(VUS, 50) },
-        { duration: "3m", target: VUS },
+        { duration: RAMP, target: Math.min(VUS, Math.max(10, Math.floor(VUS / 4))) },
+        { duration: "1m", target: VUS },
         { duration: DURATION, target: VUS },
         { duration: "1m", target: 0 },
       ],
@@ -34,6 +39,7 @@ export const options = {
     http_req_duration: ["p(95)<800"],
     "http_req_duration{name:authorize}": ["p(95)<300"],
     "http_req_duration{name:progress}": ["p(95)<400"],
+    "http_req_duration{name:login}": ["p(95)<800"],
   },
 };
 
@@ -86,20 +92,29 @@ export default function () {
     "Content-Type": "application/json",
   };
 
-  // Playback metadata (legacy qualities path; replace with authorize-only when CDN ships).
-  const qualitiesRes = http.get(
-    `${BASE_URL}/api/course/qualities/${LECTURE_ID}`,
-    { headers, tags: { name: "qualities" } },
+  const grantRes = http.post(
+    `${BASE_URL}/api/course/playback/grant`,
+    JSON.stringify({ lectureId: LECTURE_ID }),
+    { headers, tags: { name: "authorize" } },
   );
-  check(qualitiesRes, {
-    "qualities 200": (r) => r.status === 200,
+  grantDuration.add(grantRes.timings.duration);
+  const grantOk = check(grantRes, {
+    "grant 200": (r) => r.status === 200,
+    "grant has mode": (r) => {
+      try {
+        return Boolean(r.json("mode"));
+      } catch {
+        return false;
+      }
+    },
   });
-
-  // Placeholder "authorize" — same endpoint family until signed-URL route exists.
-  http.get(`${BASE_URL}/api/course/qualities/${LECTURE_ID}`, {
-    headers,
-    tags: { name: "authorize" },
-  });
+  if (grantOk) {
+    try {
+      grantMode.add(1, { mode: String(grantRes.json("mode") || "unknown") });
+    } catch {
+      grantMode.add(1, { mode: "unknown" });
+    }
+  }
 
   const progressRes = http.post(
     `${BASE_URL}/api/course/progress/watchtime`,

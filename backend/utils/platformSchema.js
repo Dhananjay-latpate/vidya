@@ -94,6 +94,31 @@ export const ensurePlatformSchema = async (sequelize) => {
           allowNull: true,
         },
       );
+      await addColumnIfMissing(
+        queryInterface,
+        lecturesTable,
+        "mediaClaimToken",
+        {
+          type: DataTypes.STRING,
+          allowNull: true,
+        },
+      );
+      await addColumnIfMissing(
+        queryInterface,
+        lecturesTable,
+        "mediaClaimedAt",
+        {
+          type: DataTypes.DATE,
+          allowNull: true,
+        },
+      );
+      try {
+        await queryInterface.addIndex(lecturesTable, ["mediaStatus"], {
+          name: "lectures_media_status_idx",
+        });
+      } catch {
+        // Index may already exist
+      }
     }
 
     const lectureProgressTable = resolveTable(tables, "lectureprogresses");

@@ -18,7 +18,12 @@
     "test:watch": "vitest",
     "server": "npm start -w backend",
     "dev": "concurrently \"npm run dev-server\" \"npm run start\"",
-    "dev-server": "npm run dev -w backend"
+    "dev-server": "npm run dev -w backend",
+    "load:prove": "node scripts/prove-scale.mjs",
+    "load:api": "k6 run tests/load/k6-api-control-plane.js",
+    "load:bell": "k6 run tests/load/k6-authorize-bell.js",
+    "load:hls": "k6 run tests/load/k6-hls-playback.js",
+    "load:stage": "bash scripts/load-stage.sh"
   },
   "author": {
     "name": "DEXTIFY",

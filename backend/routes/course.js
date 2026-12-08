@@ -37,7 +37,22 @@ import {
   listVisibleCoursesWhere,
 } from "../services/entitlement.js";
 import { requireLecturePlayback } from "../middleware/entitlement.js";
+import { createRateLimiter } from "../middleware/rateLimit.js";
 import { issuePlaybackGrant } from "../services/playbackGrant.js";
+
+const grantRateLimit = createRateLimiter({
+  windowMs: 60_000,
+  max: Number(process.env.RATE_LIMIT_GRANT_PER_MIN || 120),
+  keyPrefix: "grant",
+  message: "Too many playback grants — retry shortly",
+});
+
+const progressRateLimit = createRateLimiter({
+  windowMs: 60_000,
+  max: Number(process.env.RATE_LIMIT_PROGRESS_PER_MIN || 180),
+  keyPrefix: "progress",
+  message: "Too many progress updates — retry shortly",
+});
 import { listActiveLiveSessionsForCourse } from "../services/liveSessionService.js";
 const router = Router();
 
@@ -227,7 +242,11 @@ router.get(
   },
 );
 
-router.post("/playback/grant", isAuthenticated, async (req, res) => {
+router.post(
+  "/playback/grant",
+  isAuthenticated,
+  grantRateLimit,
+  async (req, res) => {
   try {
     const lectureId = req.body?.lectureId;
     if (!lectureId) {
@@ -240,7 +259,8 @@ router.post("/playback/grant", isAuthenticated, async (req, res) => {
     console.error(error);
     res.status(status).json({ message: error.message || "Playback denied" });
   }
-});
+  },
+);
 
 router.get(
   "/live-sessions/active",
@@ -953,7 +973,11 @@ router.post("/pin", isAuthenticated, async (req, res) => {
     res.status(500).send("internal server error");
   }
 });
-router.post("/progress/watchtime", isAuthenticated, async (req, res) => {
+router.post(
+  "/progress/watchtime",
+  isAuthenticated,
+  progressRateLimit,
+  async (req, res) => {
   const { seconds, lectureId, courseId, progress } = req.body;
   const userId = req.user.id;
   try {
@@ -969,7 +993,8 @@ router.post("/progress/watchtime", isAuthenticated, async (req, res) => {
     console.error(error);
     res.status(500);
   }
-});
+  },
+);
 router.post("/subtitle/preference", isAuthenticated, async (req, res) => {
   const userId = req.user.id;
   const { language } = req.body;
