@@ -9,6 +9,7 @@
     "dev": "nodemon index.js",
     "worker:media": "node scripts/media-worker.js",
     "ingest:bulk": "node scripts/bulk-r2-ingest.mjs",
+    "ingest:drive": "node scripts/drive-r2-ingest.mjs",
     "db:migrate-sqlite-to-postgres": "node scripts/migrate-sqlite-to-postgres.mjs",
     "db:verify-catalog": "node scripts/verify-catalog.mjs",
     "db:wipe-video-catalog": "node scripts/wipe-video-catalog.mjs"

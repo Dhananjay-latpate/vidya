@@ -23,6 +23,8 @@ POST …/lectures/ingest/finish
 
 Playback still uses `/api/course/playback/grant` like normal Teaching uploads.
 
+Videos already on **Google Drive** (share links): use [drive-r2-ingest.md](./drive-r2-ingest.md) (`npm run ingest:drive`) — same R2/studio finish path.
+
 ## Modes
 
 | Mode | What happens | When to use |
