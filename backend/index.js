@@ -21,8 +21,18 @@ import studioRoutes from "./routes/studio.js";
 import enrollmentRoutes from "./routes/enrollment.js";
 import announcementRoutes from "./routes/announcements.js";
 import storageRoutes from "./routes/storage.js";
+import { handleStreamLiveWebhook } from "./services/liveSessionService.js";
+import {
+  isLiveArchiveToR2Enabled,
+  isLiveLectureEnabled,
+  isObjectStorageEnabled,
+} from "./config/features.js";
 import { populateUser } from "./middleware/owner.js";
 import { ensurePlatformSchema } from "./utils/platformSchema.js";
+import {
+  buildScaleHealth,
+  pingDatabase,
+} from "./services/scaleHealth.js";
 import { promises as fsp } from "fs";
 import path from "path";
 import { ASSETS_PATH, MEDIA_LIBRARY_PATH, WEB_PATH, PORT } from "./config/path.js";
@@ -249,10 +259,40 @@ app.use("/api/studio", studioRoutes);
 app.use("/api/enrollments", enrollmentRoutes);
 app.use("/api/announcements", announcementRoutes);
 app.use("/api/admin/storage", storageRoutes);
+app.post("/api/webhooks/cloudflare-stream", handleStreamLiveWebhook);
+
+/** Public status for preview / load-test proof (no secrets). */
+app.get("/api/health", async (_req, res) => {
+  try {
+    await pingDatabase();
+    const health = await buildScaleHealth();
+    res.json(health);
+  } catch (error) {
+    res.status(503).json({
+      ok: false,
+      error: error.message || "Health check failed",
+      dialect: databaseDialect(),
+      features: {
+        liveLecture: isLiveLectureEnabled(),
+        objectStorage: isObjectStorageEnabled(),
+        streamArchiveToR2: isLiveArchiveToR2Enabled(),
+      },
+    });
+  }
+});
 
 app.get("/isFirstStartUp", async (req, res) => {
   const server = await Server.findAll();
-  res.status(200).json(server[0].isFirstStartUp);
+  // Defensive: if an admin already exists, first-start is over even if the flag
+  // was left true after a partial registration.
+  if (server[0]?.isFirstStartUp) {
+    const adminCount = await User.count({ where: { role: "admin" } });
+    if (adminCount > 0) {
+      await server[0].update({ isFirstStartUp: false });
+      return res.status(200).json(false);
+    }
+  }
+  res.status(200).json(Boolean(server[0]?.isFirstStartUp));
 });
 app.get("*", (req, res) => {
   res.sendFile(path.join(WEB_PATH, "index.html"));

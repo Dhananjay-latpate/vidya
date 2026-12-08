@@ -2,19 +2,32 @@ import { Router } from "express";
 import passport from "passport";
 import { User } from "../models/index.js";
 import { isAuthenticated } from "../middleware/owner.js";
+import { createRateLimiter } from "../middleware/rateLimit.js";
 import jwt from "jsonwebtoken";
 const router = Router();
 import { jwtSecret as JWT_SECRET } from "../config/secrets.js";
 
-router.post("/login", passport.authenticate("local"), (req, res) => {
+const loginRateLimit = createRateLimiter({
+  windowMs: 60_000,
+  max: Number(process.env.RATE_LIMIT_LOGIN_PER_MIN || 30),
+  keyPrefix: "login",
+  message: "Too many login attempts — try again shortly",
+});
+
+router.post(
+  "/login",
+  loginRateLimit,
+  passport.authenticate("local"),
+  (req, res) => {
   try {
     res.json({ user: req.user });
   } catch (error) {
     console.error(error);
     res.status(500).send("Internal Server Error");
   }
-});
-router.post("/token", (req, res, next) => {
+  },
+);
+router.post("/token", loginRateLimit, (req, res, next) => {
   passport.authenticate("local", (err, user, info) => {
     if (err) return next(err);
     if (!user)

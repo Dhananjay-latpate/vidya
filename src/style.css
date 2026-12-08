@@ -1883,6 +1883,23 @@ select option {
   font-weight: 600;
 }
 
+.teaching-delete-btn {
+  align-self: flex-start;
+  cursor: pointer;
+  border: 1px solid rgba(198, 40, 40, 0.35);
+  background: rgba(198, 40, 40, 0.06);
+  color: #c62828;
+  border-radius: 0.35rem;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.teaching-delete-btn--compact {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.82rem;
+}
+
 .upload-jobs-panel {
   position: fixed;
   left: 0;

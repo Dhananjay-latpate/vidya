@@ -28,8 +28,12 @@ import {
 import { scanManager } from "../utils/scanManager.js";
 import { Server } from "../models/index.js";
 import { patchCourseSettings } from "../controllers/courseAdminController.js";
-import { maintenanceWipeAuth } from "../middleware/maintenanceWipe.js";
+import {
+  loadtestBootstrapAuth,
+  maintenanceWipeAuth,
+} from "../middleware/maintenanceWipe.js";
 import { wipeVideoCatalog } from "../services/wipeVideoCatalog.js";
+import { bootstrapLoadtestFixtures } from "../services/loadtestBootstrap.js";
 
 const router = Router();
 
@@ -126,5 +130,29 @@ router.post("/wipe-video-catalog", maintenanceWipeAuth, async (req, res) => {
     res.status(500).json({ message: "Wipe failed", error: String(error.message) });
   }
 });
+
+router.post(
+  "/loadtest/bootstrap",
+  loadtestBootstrapAuth,
+  async (req, res) => {
+    try {
+      const result = await bootstrapLoadtestFixtures({
+        password: req.body?.password,
+      });
+      res.status(200).json({
+        message: "Load-test student ready",
+        baseUrlHint: process.env.RAILWAY_PUBLIC_DOMAIN
+          ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`
+          : null,
+        ...result,
+      });
+    } catch (error) {
+      console.error("[loadtest-bootstrap]", error);
+      res.status(error.status || 500).json({
+        message: error.message || "Load-test bootstrap failed",
+      });
+    }
+  },
+);
 
 export default router;

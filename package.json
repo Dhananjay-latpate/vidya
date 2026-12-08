@@ -18,7 +18,12 @@
     "test:watch": "vitest",
     "server": "npm start -w backend",
     "dev": "concurrently \"npm run dev-server\" \"npm run start\"",
-    "dev-server": "npm run dev -w backend"
+    "dev-server": "npm run dev -w backend",
+    "load:prove": "node scripts/prove-scale.mjs",
+    "load:api": "k6 run tests/load/k6-api-control-plane.js",
+    "load:bell": "k6 run tests/load/k6-authorize-bell.js",
+    "load:hls": "k6 run tests/load/k6-hls-playback.js",
+    "load:stage": "bash scripts/load-stage.sh"
   },
   "author": {
     "name": "DEXTIFY",
@@ -28,6 +33,7 @@
   "dependencies": {
     "axios": "^1.7.7",
     "framer-motion": "^11.11.1",
+    "hls.js": "^1.7.4",
     "react": "^18.3.1",
     "react-chartjs-2": "^5.2.0",
     "react-dom": "^18.3.1",

@@ -27,9 +27,14 @@ export const isLecturePublishedForStudents = (lecture, now = new Date()) => {
   if (lecture.scheduledAt && new Date(lecture.scheduledAt) > now) {
     return false;
   }
-  if (lecture.mediaStatus && !["ready", "missing"].includes(lecture.mediaStatus)) {
-    if (lecture.mediaStatus === "missing" && lecture.path) return true;
-    if (lecture.mediaStatus !== "ready") return false;
+  const mediaStatus = lecture.mediaStatus || "ready";
+  // live / processing: students may open the lecture (live play or "Saving…").
+  const playableMedia = new Set(["ready", "missing", "live", "processing"]);
+  if (!playableMedia.has(mediaStatus)) {
+    return false;
+  }
+  if (mediaStatus === "missing" && !lecture.path) {
+    return false;
   }
   return true;
 };

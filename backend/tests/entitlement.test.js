@@ -48,3 +48,33 @@ test("scheduled future lecture is hidden", () => {
   };
   assert.equal(isLecturePublishedForStudents(lecture), false);
 });
+
+test("live and processing lectures are visible to students", () => {
+  assert.equal(
+    isLecturePublishedForStudents({
+      publishStatus: "published",
+      mediaStatus: "live",
+      scheduledAt: null,
+    }),
+    true,
+  );
+  assert.equal(
+    isLecturePublishedForStudents({
+      publishStatus: "published",
+      mediaStatus: "processing",
+      scheduledAt: null,
+    }),
+    true,
+  );
+});
+
+test("uploading lecture stays hidden from students", () => {
+  assert.equal(
+    isLecturePublishedForStudents({
+      publishStatus: "published",
+      mediaStatus: "uploading",
+      scheduledAt: null,
+    }),
+    false,
+  );
+});

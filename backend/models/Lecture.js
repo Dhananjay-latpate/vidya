@@ -32,6 +32,14 @@ const Lecture = sequelize.define("Lecture", {
   qualityMetadata: DataTypes.JSON,
   scheduledAt: DataTypes.DATE,
   processingError: DataTypes.TEXT,
+  mediaClaimToken: {
+    type: DataTypes.STRING,
+    allowNull: true,
+  },
+  mediaClaimedAt: {
+    type: DataTypes.DATE,
+    allowNull: true,
+  },
 });
 
 export default Lecture;

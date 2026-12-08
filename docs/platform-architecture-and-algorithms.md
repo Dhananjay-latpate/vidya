@@ -348,7 +348,7 @@ Endpoint: `GET /api/studio/courses/:id/insights` — `isStaff` + teacher owns co
 | Download PDF attachments | Offline reading | Done | `FileRenderer` |
 | Optional data-saver default | Save mobile data | Low | `User.defvideo` + ladder policy |
 
-**Out of scope for “easy implement” v1:** live classes, quizzes, forums, certificates, payments — add as modules later using same Entitlement + Course shell.
+**Out of scope for “easy implement” v1:** quizzes, forums, certificates, payments. **Live classes** are designed separately in [live-lecture-architecture.md](./live-lecture-architecture.md) (Cloudflare Stream Live; not livego on Railway).
 
 ---
 

@@ -1,5 +1,6 @@
 import path from "path";
 import os from "os";
+import crypto from "crypto";
 import fs, { promises as fsp } from "fs";
 import { v4 as uuidv4 } from "uuid";
 import {
@@ -10,6 +11,9 @@ import {
   Section,
   Course,
   PathFile,
+  CourseProgress,
+  TagsAndBookmark,
+  LiveSession,
 } from "../models/index.js";
 import {
   MIN_MEDIA_PROBE_BYTES,
@@ -755,9 +759,45 @@ const collectPathIdsForCourse = async (courseId) => {
 const deleteCourse = async (courseId) => {
   const pathIdsToDelete = await collectPathIdsForCourse(courseId);
 
-  const course = await Course.findByPk(courseId);
+  const course = await Course.findByPk(courseId, {
+    include: [
+      {
+        model: Section,
+        as: "sections",
+        include: [{ model: Lecture, as: "lectures" }],
+      },
+    ],
+  });
+
   if (course) {
+    // Clear non-cascading lecture refs so destroy does not hit FK errors
+    // after videos exist (progress / bookmarks / live rows).
+    for (const section of course.sections || []) {
+      for (const lecture of section.lectures || []) {
+        await CourseProgress.update(
+          { LectureId: null },
+          { where: { LectureId: lecture.id } },
+        );
+        await TagsAndBookmark.destroy({ where: { lectureId: lecture.id } });
+        await LiveSession.destroy({ where: { LectureId: lecture.id } });
+      }
+    }
+
+    const directory = course.directory;
     await course.destroy();
+
+    await User.update(
+      { featuredCourse: null },
+      { where: { featuredCourse: courseId } },
+    );
+
+    if (directory && fs.existsSync(directory)) {
+      try {
+        await fsp.rm(directory, { recursive: true, force: true });
+      } catch (error) {
+        console.warn("[deleteCourse] directory cleanup:", error.message);
+      }
+    }
   }
 
   if (pathIdsToDelete.length > 0) {
@@ -775,38 +815,55 @@ const deleteCourse = async (courseId) => {
 };
 const register = async (req, res) => {
   try {
+    const username = String(req.body?.username || "").trim();
+    const password = String(req.body?.password || "");
+    if (!username || !password) {
+      return res.status(400).json({ error: "Username and password are required" });
+    }
+
+    const salt = crypto.randomBytes(16).toString("hex");
+    const hashed = crypto
+      .pbkdf2Sync(password, salt, 1000, 64, "sha512")
+      .toString("hex");
+
     const user = await User.create({
-      username: req.body.username,
-      password: req.body.password,
+      username,
+      password: hashed,
+      salt,
       role: "admin",
     });
 
-    const folders = await Promise.all(
-      req.body.folders.map(async (folder) => {
-        const stats = await fsp.stat(folder);
-        return {
-          directory: normalizePath(folder),
-          lastModified: stats.mtime,
-          lastChecked: new Date(),
-        };
-      }),
-    );
-
-    const coursefolder = await CourseFolder.bulkCreate(folders, {
-      returning: true,
-    });
-
-    for (const folder of coursefolder) {
-      const individualCourseDirectory = await scanForDirectory(
-        folder.directory,
+    const folderList = Array.isArray(req.body?.folders) ? req.body.folders : [];
+    if (folderList.length) {
+      const folders = await Promise.all(
+        folderList.map(async (folder) => {
+          const stats = await fsp.stat(folder);
+          return {
+            directory: normalizePath(folder),
+            lastModified: stats.mtime,
+            lastChecked: new Date(),
+          };
+        }),
       );
-      for (const individualCourse of individualCourseDirectory) {
-        await syncCourseDirectory(normalizePath(individualCourse), folder.id);
+
+      const coursefolder = await CourseFolder.bulkCreate(folders, {
+        returning: true,
+      });
+
+      for (const folder of coursefolder) {
+        const individualCourseDirectory = await scanForDirectory(
+          folder.directory,
+        );
+        for (const individualCourse of individualCourseDirectory) {
+          await syncCourseDirectory(normalizePath(individualCourse), folder.id);
+        }
       }
     }
 
     const server = await Server.findAll();
-    await server[0].update({ isFirstStartUp: false });
+    if (server[0]) {
+      await server[0].update({ isFirstStartUp: false });
+    }
 
     req.login(user, (err) => {
       if (err) return res.status(500).json({ error: "Login failed" });
@@ -814,7 +871,9 @@ const register = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
-    res.status(400).json({ error: error });
+    res.status(400).json({
+      error: error?.message || "Registration failed",
+    });
   }
 };
 
@@ -877,6 +936,8 @@ export {
   register,
   addCourseFolder,
   deleteFolder,
+  deleteCourse,
+  collectPathIdsForCourse,
   normalizePath,
   scanForDirectory,
   syncCourseDirectory,

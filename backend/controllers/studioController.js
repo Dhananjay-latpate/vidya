@@ -8,6 +8,17 @@ import {
 } from "./courseController.js";
 import { optimizeVideoForStreaming } from "../utils/streamPrepare.js";
 import { markLecturePendingUpload } from "../services/mediaPipeline.js";
+import {
+  isLiveArchiveToR2Enabled,
+  isLiveLectureEnabled,
+} from "../config/features.js";
+import {
+  ensureStreamWebhook,
+  isStreamConfigured,
+  isStreamDevMock,
+  probeStreamApi,
+} from "../services/cloudflareStream.js";
+import { ensureCourseFilesystem } from "../services/studioLectureSlot.js";
 
 const pad2 = (n) => String(n).padStart(2, "0");
 
@@ -75,8 +86,11 @@ const listStudioCourses = async (_req, res) => {
                 "mediaStatus",
                 "publishStatus",
                 "processingError",
+                "duration",
                 "hlsManifestKey",
                 "objectKey",
+                "storageProvider",
+                "qualityMetadata",
               ],
             },
           ],
@@ -87,7 +101,15 @@ const listStudioCourses = async (_req, res) => {
         [{ model: Section, as: "sections" }, "order", "ASC"],
       ],
     });
-    res.json({ courses, mediaRoot: folder.directory });
+    res.json({
+      courses,
+      mediaRoot: folder.directory,
+      features: {
+        liveLecture: isLiveLectureEnabled(),
+        streamDevMock: isStreamDevMock(),
+        streamArchiveToR2: isLiveArchiveToR2Enabled(),
+      },
+    });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Failed to list courses" });
@@ -138,10 +160,11 @@ const addStudioSection = async (req, res) => {
   const sectionTitle = sanitizeLabel(req.body?.title || "New section");
 
   try {
-    const course = await Course.findByPk(courseId);
-    if (!course?.directory) {
+    let course = await Course.findByPk(courseId);
+    if (!course) {
       return res.status(404).json({ message: "Course not found" });
     }
+    course = await ensureCourseFilesystem(course);
 
     const sectionNum = await nextNumericPrefix(course.directory);
     const sectionDirName = `${pad2(sectionNum)} ${sectionTitle}`;
@@ -168,10 +191,11 @@ const prepareLectureUpload = async (req, res, next) => {
     const sectionId = req.body?.sectionId;
     const lectureTitle = sanitizeLabel(req.body?.title || "Lecture");
 
-    const course = await Course.findByPk(courseId);
-    if (!course?.directory || !fs.existsSync(course.directory)) {
+    let course = await Course.findByPk(courseId);
+    if (!course) {
       return res.status(404).json({ message: "Course not found" });
     }
+    course = await ensureCourseFilesystem(course);
 
     let section = sectionId
       ? await Section.findOne({ where: { id: sectionId, CourseId: course.id } })
@@ -257,10 +281,65 @@ const finalizeLectureUpload = async (req, res) => {
   }
 };
 
+const getStudioStreamStatus = async (req, res) => {
+  try {
+    const streamDevMock = isStreamDevMock();
+    const streamConfigured = isStreamConfigured();
+    let streamMode = "unconfigured";
+    if (streamDevMock) streamMode = "mock";
+    else if (streamConfigured) streamMode = "live";
+
+    const probe = await probeStreamApi();
+    const publicBase =
+      process.env.STREAM_WEBHOOK_PUBLIC_URL ||
+      process.env.RAILWAY_SERVICE_ACADEMY_UI_PREVIEW_URL ||
+      process.env.RAILWAY_PUBLIC_DOMAIN ||
+      "";
+    const normalizedBase = String(publicBase)
+      .trim()
+      .replace(/\/$/, "");
+    const webhookUrl = normalizedBase
+      ? normalizedBase.startsWith("http")
+        ? `${normalizedBase}/api/webhooks/cloudflare-stream`
+        : `https://${normalizedBase}/api/webhooks/cloudflare-stream`
+      : null;
+
+    let webhook = { ok: false, skipped: true, message: "Webhook URL not set" };
+    if (webhookUrl && !streamDevMock && probe.ok) {
+      webhook = await ensureStreamWebhook(webhookUrl);
+    } else if (streamDevMock) {
+      webhook = {
+        ok: true,
+        skipped: true,
+        mode: "mock",
+        message: "Webhook registration skipped in mock mode",
+      };
+    }
+
+    res.json({
+      features: {
+        liveLecture: isLiveLectureEnabled(),
+        streamDevMock,
+        streamConfigured,
+        streamMode,
+        streamArchiveToR2: isLiveArchiveToR2Enabled(),
+      },
+      probe,
+      webhookPath: "/api/webhooks/cloudflare-stream",
+      webhookUrl,
+      webhook,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Could not load stream status" });
+  }
+};
+
 export {
   listStudioCourses,
   createStudioCourse,
   addStudioSection,
   prepareLectureUpload,
   finalizeLectureUpload,
+  getStudioStreamStatus,
 };

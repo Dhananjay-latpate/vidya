@@ -6,6 +6,8 @@ import {
   UploadPartCommand,
   CompleteMultipartUploadCommand,
   AbortMultipartUploadCommand,
+  DeleteObjectsCommand,
+  ListObjectsV2Command,
   S3Client,
 } from "@aws-sdk/client-s3";
 import { createWriteStream } from "fs";
@@ -158,6 +160,41 @@ export const abortMultipartUpload = async (key, uploadId) => {
       UploadId: uploadId,
     }),
   );
+};
+
+/** Best-effort delete of every object under a key prefix (e.g. lectures/{id}/). */
+export const deleteObjectsByPrefix = async (prefix) => {
+  if (!prefix || !isObjectStorageEnabled()) {
+    return { skipped: true, deleted: 0 };
+  }
+  const config = storageConfig();
+  const client = getClient();
+  let deleted = 0;
+  let token;
+  do {
+    const list = await client.send(
+      new ListObjectsV2Command({
+        Bucket: config.bucket,
+        Prefix: prefix,
+        ContinuationToken: token,
+      }),
+    );
+    const objects = (list.Contents || [])
+      .map((row) => row.Key)
+      .filter(Boolean)
+      .map((Key) => ({ Key }));
+    if (objects.length) {
+      await client.send(
+        new DeleteObjectsCommand({
+          Bucket: config.bucket,
+          Delete: { Objects: objects, Quiet: true },
+        }),
+      );
+      deleted += objects.length;
+    }
+    token = list.IsTruncated ? list.NextContinuationToken : undefined;
+  } while (token);
+  return { skipped: false, deleted };
 };
 
 export const downloadObjectToFile = async (key, destPath) => {

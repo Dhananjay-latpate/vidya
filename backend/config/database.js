@@ -6,7 +6,9 @@ const trimEnv = (value) => (value == null ? "" : String(value).trim());
 export const resolveDatabaseConfig = () => {
   const url = trimEnv(process.env.DATABASE_URL);
   if (url && /^postgres(ql)?:\/\//i.test(url)) {
-    const poolMax = Number(process.env.DATABASE_POOL_MAX || 10);
+    // Default 25 for Postgres production headroom (class-start grant/progress).
+    // Override with DATABASE_POOL_MAX; keep below Postgres max_connections.
+    const poolMax = Number(process.env.DATABASE_POOL_MAX || 25);
     let ssl = false;
     if (process.env.DATABASE_SSL === "false") {
       ssl = false;
