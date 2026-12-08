@@ -225,12 +225,17 @@ const transformWatchtimeData = (data, maxCategories = 5) => {
 const TrackingSystem = {
   async updateWatchTime(userId, seconds, lectureId, progress, courseId) {
     const today = new Date().toISOString().split("T")[0];
+    const watchSeconds = Math.max(0, Math.round(Number(seconds) || 0));
+    // Column is INTEGER (player sends currentTime seconds, which may be float).
+    const progressValue = Math.max(0, Math.round(Number(progress) || 0));
 
     const [dailyWatch] = await DailyWatch.findOrCreate({
       where: { date: today, UserId: userId },
       defaults: { watchTimeSeconds: 0 },
     });
-    await dailyWatch.increment("watchTimeSeconds", { by: seconds });
+    if (watchSeconds > 0) {
+      await dailyWatch.increment("watchTimeSeconds", { by: watchSeconds });
+    }
 
     const [lectureprogresses] = await LectureProgress.findOrCreate({
       where: {
@@ -241,8 +246,8 @@ const TrackingSystem = {
       defaults: { watchTime: 0 },
     });
     await lectureprogresses.update({
-      progress,
-      watchTime: lectureprogresses.watchTime + seconds,
+      progress: progressValue,
+      watchTime: (lectureprogresses.watchTime || 0) + watchSeconds,
       lastWatchAt: new Date(),
     });
 
@@ -252,7 +257,7 @@ const TrackingSystem = {
         UserId: userId,
       },
     });
-    courseprogress.update({ LectureId: lectureId, hasCompleted: false });
+    await courseprogress.update({ LectureId: lectureId, hasCompleted: false });
   },
 
   async toggleLectureComplete(userId, lectureId, courseId) {

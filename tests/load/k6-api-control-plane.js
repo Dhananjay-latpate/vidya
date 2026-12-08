@@ -122,7 +122,7 @@ export default function () {
       seconds: 20,
       lectureId: LECTURE_ID,
       courseId: COURSE_ID,
-      progress: 0.05,
+      progress: 5,
     }),
     { headers, tags: { name: "progress" } },
   );

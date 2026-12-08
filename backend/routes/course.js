@@ -991,7 +991,9 @@ router.post(
     res.status(201).send("Lecture Progress Updated");
   } catch (error) {
     console.error(error);
-    res.status(500);
+    return res
+      .status(500)
+      .json({ message: error.message || "Failed to update progress" });
   }
   },
 );
