@@ -50,7 +50,7 @@ const nextLectureNumber = async (sectionPath) => {
   return max + 1;
 };
 
-const ensureStudioCourseFolder = async () => {
+export const ensureStudioCourseFolder = async () => {
   const directory = normalizePath(MEDIA_LIBRARY_PATH);
   await fsp.mkdir(directory, { recursive: true });
   let folder = await CourseFolder.findOne({ where: { directory } });
@@ -70,7 +70,7 @@ const assertCourseStaff = (user, course) => {
   return isCourseOwner(user, course);
 };
 
-const resolveUploadTarget = async (courseId, body, user) => {
+export const resolveUploadTarget = async (courseId, body, user) => {
   const course = await Course.findByPk(courseId);
   if (!course?.directory || !fs.existsSync(course.directory)) {
     const error = new Error("Course not found");
@@ -113,7 +113,7 @@ const resolveUploadTarget = async (courseId, body, user) => {
   return { course, section, savedPath, filename, safeExt, lectureTitle };
 };
 
-const masterObjectKey = (lectureId, ext) =>
+export const masterObjectKey = (lectureId, ext) =>
   `lectures/${lectureId}/master${ext || ".mp4"}`;
 
 export const initStudioDirectUpload = async (req, res) => {

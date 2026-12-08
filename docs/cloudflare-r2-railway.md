@@ -117,6 +117,8 @@ Use your live VIDYA URL as the origin (e.g. from Railway → service → Public 
 
 API flow: `POST /api/studio/courses/:id/lectures/upload/init` → browser `PUT` each presigned part → `POST …/upload/complete` → worker encodes HLS.
 
+**Large USB / pen-drive batches (~tens of GB):** do not use the browser. Run the local CLI documented in [bulk-r2-ingest.md](./bulk-r2-ingest.md) (`npm run ingest:bulk -w backend`) so files stream from your machine straight into R2 and still register through studio `ingest/start` + `ingest/finish`.
+
 ### Legacy lectures on Railway disk
 
 Older lectures (no `hlsManifestKey`) still use **legacy-api** playback. In **Teaching**, **Migrate to cloud** (per lecture or batch on the course) queues the same worker: upload master → HLS on R2.

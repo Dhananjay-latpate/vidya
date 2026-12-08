@@ -10,5 +10,7 @@
 | [../tests/load/README.md](../tests/load/README.md) | k6 control-plane load test setup |
 | [cloudflare-r2-railway.md](./cloudflare-r2-railway.md) | Cloudflare R2 bucket, Railway env, worker, health check |
 | [railway-dedicated-media-worker.md](./railway-dedicated-media-worker.md) | Second Railway service for encoding (`VIDYA_PROCESS=media-worker`) |
+| [bulk-r2-ingest.md](./bulk-r2-ingest.md) | Pen-drive / local bulk upload CLI → R2 + studio pipeline |
+| [drive-r2-ingest.md](./drive-r2-ingest.md) | Google Drive share links → R2 + studio pipeline |
 
 Load test reports belong in [`load-test-reports/`](./load-test-reports/) after each staging run.
