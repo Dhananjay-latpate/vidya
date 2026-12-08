@@ -9,33 +9,46 @@ import {
 
 const LOADTEST_USERNAME = "loadtest-student";
 
-export const bootstrapLoadtestFixtures = async ({ password } = {}) => {
-  const lectures = await Lecture.findAll({
-    where: {
-      mediaStatus: "ready",
-      hlsManifestKey: { [Op.ne]: null },
-    },
+const lectureInclude = [
+  {
+    model: Section,
+    as: "section",
+    attributes: ["id", "CourseId", "cleanedName"],
     include: [
       {
-        model: Section,
-        as: "section",
-        attributes: ["id", "CourseId", "cleanedName"],
-        include: [
-          {
-            model: Course,
-            as: "course",
-            attributes: ["id", "cleanedName", "visibility"],
-          },
-        ],
+        model: Course,
+        as: "course",
+        attributes: ["id", "cleanedName", "visibility"],
       },
     ],
+  },
+];
+
+export const bootstrapLoadtestFixtures = async ({ password } = {}) => {
+  let lectures = await Lecture.findAll({
+    where: {
+      mediaStatus: "ready",
+      hlsManifestKey: { [Op.and]: [{ [Op.ne]: null }, { [Op.ne]: "" }] },
+    },
+    include: lectureInclude,
     order: [["updatedAt", "DESC"]],
     limit: 5,
   });
 
+  let cloudHls = true;
+  if (!lectures.length) {
+    cloudHls = false;
+    lectures = await Lecture.findAll({
+      where: { mediaStatus: "ready" },
+      include: lectureInclude,
+      order: [["updatedAt", "DESC"]],
+      limit: 5,
+    });
+  }
+
   if (!lectures.length) {
     const error = new Error(
-      "No ready Cloud HLS lectures found (mediaStatus=ready with hlsManifestKey)",
+      "No ready lectures found for load-test (upload/encode at least one first)",
     );
     error.status = 404;
     throw error;
@@ -75,12 +88,17 @@ export const bootstrapLoadtestFixtures = async ({ password } = {}) => {
     userId: user.id,
     primaryLectureId: primary.id,
     primaryCourseId: courseId || null,
+    cloudHls,
+    preferredGrantModeHint: cloudHls ? "hls-cdn" : "legacy-or-stream",
     lectures: lectures.map((lecture) => ({
       id: lecture.id,
       name: lecture.cleanedName,
       courseId: lecture.section?.CourseId || lecture.section?.course?.id || null,
       courseName: lecture.section?.course?.cleanedName || null,
-      hlsManifestKey: lecture.hlsManifestKey,
+      hlsManifestKey: lecture.hlsManifestKey || null,
+      objectKey: lecture.objectKey || null,
+      storageProvider: lecture.storageProvider || null,
+      mediaStatus: lecture.mediaStatus,
       visibility: lecture.section?.course?.visibility || null,
     })),
   };
