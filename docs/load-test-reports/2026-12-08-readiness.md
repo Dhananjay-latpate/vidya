@@ -13,12 +13,12 @@
 | health.ok | PASS | true |
 | Postgres dialect | PASS | dialect=postgres |
 | Object storage enabled | PASS | objectStorage=true |
-| CDN configured (hls-cdn ready) | FAIL | cdnConfigured=undefined; preferred=undefined |
-| Dedicated media worker preferred | FAIL | mediaWorkerInline=undefined |
+| CDN configured (hls-cdn ready) | PASS | cdnConfigured=true; preferred=hls-cdn |
+| Dedicated media worker preferred | PASS | mediaWorkerInline=false |
 | Not Stream mock in this environment | FAIL | streamMode=mock |
-| readyForHerdLoadTest | FAIL | blocked by: unknown |
+| readyForHerdLoadTest | PASS | CDN + Postgres + storage look ready for S2 herd |
 
-**Summary:** 4 passed, 4 failed.
+**Summary:** 7 passed, 1 failed.
 
 ## Health snapshot
 
@@ -26,13 +26,42 @@
 {
   "ok": true,
   "dialect": "postgres",
+  "pool": {
+    "max": 25
+  },
   "features": {
     "liveLecture": true,
     "streamDevMock": true,
     "streamConfigured": true,
     "streamMode": "mock",
     "streamArchiveToR2": false,
-    "objectStorage": true
+    "objectStorage": true,
+    "cdnConfigured": true,
+    "mediaWorkerInline": false
+  },
+  "playback": {
+    "preferredModeWhenReady": "hls-cdn",
+    "cdnBaseHost": "pub-6cb3c6615db745488af6bf52c35f9dd0.r2.dev"
+  },
+  "mediaQueue": {
+    "uploading": 0,
+    "pending": 0,
+    "ready": 1,
+    "failed": 0,
+    "processing": 0
+  },
+  "scale": {
+    "readyForHerdLoadTest": true,
+    "targetRegisteredUsers": 5000,
+    "targetConcurrentSteady": "2000-3000",
+    "targetConcurrentPeak": 5000,
+    "warnings": [
+      "STREAM_DEV_MOCK is enabled — not production-ready for real live."
+    ]
+  },
+  "db": {
+    "reachable": true,
+    "dialect": "postgres"
   }
 }
 ```
