@@ -44,11 +44,11 @@
     "cdnBaseHost": "pub-6cb3c6615db745488af6bf52c35f9dd0.r2.dev"
   },
   "mediaQueue": {
-    "uploading": 0,
     "pending": 0,
-    "ready": 1,
+    "processing": 0,
     "failed": 0,
-    "processing": 0
+    "ready": 1,
+    "uploading": 0
   },
   "scale": {
     "readyForHerdLoadTest": true,
