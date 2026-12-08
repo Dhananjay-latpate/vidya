@@ -5,62 +5,28 @@ import { motion } from "framer-motion";
 import axios from "../api/axiosInstance.js";
 import { useEffect, useState, useRef, useCallback } from "react";
 import ContinueWatching from "../components/Cards/ContinueWatching.jsx";
-import {
-  ChevronRight,
-  CategoryAlt,
-  ChalkboardSolid,
-  GraduationSolid,
-} from "../assets/index.jsx";
+import { ChevronRight, ChalkboardSolid } from "../assets/index.jsx";
 import { BRAND } from "../config/brand.js";
 import PreNav from "../components/Navbar/PreNav";
 import { useAuth } from "../context/AuthContext";
 
-const GRID_ICON_COLORS = [
-  "#e53935",
-  "#1e88e5",
-  "#43a047",
-  "#fb8c00",
-  "#8e24aa",
-  "#00acc1",
-  "#f4511e",
-  "#3949ab",
-];
-
 const QUICK_LINKS = [
   {
-    key: "all-courses",
-    label: "All Courses",
+    key: "classes",
+    label: "Classes",
     path: "/courses",
     icon: ChalkboardSolid,
     color: "#1565c0",
   },
-  {
-    key: "categories",
-    label: "Categories",
-    path: "/categories",
-    icon: CategoryAlt,
-    color: "#6a1b9a",
-  },
-  {
-    key: "instructors",
-    label: "Instructors",
-    path: "/instructor",
-    icon: GraduationSolid,
-    color: "#00897b",
-  },
 ];
 
-const Home = ({ category }) => {
+const Home = () => {
   const [homeData, setHomeData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
   const { user } = useAuth();
   const continueRef = useRef(null);
   const latestRef = useRef(null);
-
-  const handleCategory = (id) => {
-    navigate(`/category/${id}`);
-  };
 
   const scrollCarousel = useCallback((ref, direction) => {
     if (!ref.current) return;
@@ -87,14 +53,6 @@ const Home = ({ category }) => {
     };
     fetchData();
   }, []);
-
-  const categoryTiles = (category ?? []).map((cat, index) => ({
-    key: `cat-${cat.id}`,
-    label: cat.category,
-    onClick: () => handleCategory(cat.id),
-    icon: CategoryAlt,
-    color: GRID_ICON_COLORS[index % GRID_ICON_COLORS.length],
-  }));
 
   const greetingName = user?.username || "Student";
   const hasAnnouncements = (homeData?.announcements?.length ?? 0) > 0;
@@ -138,7 +96,7 @@ const Home = ({ category }) => {
               <img
                 className="home-hero-banner-img"
                 src={BRAND.homeBannerUrl}
-                alt={`Welcome to ${BRAND.name}`}
+                alt="एकलव्य फाउंडेशन — गट (क) पूर्व परीक्षा २०२६ FastTrack batch"
               />
             ) : (
               <div className="home-hero-banner-fallback">
@@ -149,7 +107,7 @@ const Home = ({ category }) => {
             )}
           </section>
 
-          <nav className="home-quick-actions" aria-label="Quick links">
+          <nav className="home-quick-actions" aria-label="Classes">
             {QUICK_LINKS.map((link) =>
               renderTile({
                 ...link,
@@ -157,10 +115,6 @@ const Home = ({ category }) => {
               }),
             )}
           </nav>
-
-          {categoryTiles.length > 0 && (
-            <div className="home-category-grid">{categoryTiles.map(renderTile)}</div>
-          )}
 
           {homeData?.continueWatching?.length > 0 && (
             <section className="continue">

@@ -14,12 +14,10 @@ import NotFound from "./pages/NotFound";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Courses from "./pages/Courses";
 import Live from "./pages/Live";
-import { useAuth } from "./context/AuthContext";
 import BottomNav from "./components/Navbar/BottomNav";
 
 const AnimatedRoutes = () => {
   const location = useLocation();
-  const { category } = useAuth();
   return (
     <div className="main">
       <div className="container">
@@ -27,7 +25,7 @@ const AnimatedRoutes = () => {
           <Routes location={location} key={location.pathname}>
             <Route path="/login" element={<LogIn />} />
             <Route element={<ProtectedRoute />}>
-              <Route path="/" element={<Home category={category} />} />
+              <Route path="/" element={<Home />} />
               <Route path="/courses" element={<Courses />} />
               <Route path="/live" element={<Live />} />
               <Route

@@ -213,8 +213,9 @@ body {
   width: 100%;
   height: auto;
   min-height: 9.5rem;
-  max-height: 13rem;
-  object-fit: cover;
+  max-height: 18rem;
+  object-fit: contain;
+  background: var(--academy-cream);
 }
 
 .home-hero-banner-fallback {
@@ -1473,7 +1474,7 @@ body:has(.login-container) {
 
   .home-hero-banner-img {
     min-height: 10.5rem;
-    max-height: 14rem;
+    max-height: 20rem;
   }
 
   .home-hero-title {

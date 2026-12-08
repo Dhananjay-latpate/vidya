@@ -18,5 +18,5 @@ export const BRAND = {
   whatsappUrl: "",
   homeHeroSubtitle: "Structured video lectures for your learning journey",
   /** Full-width home banner image (replace when your artwork is ready). */
-  homeBannerUrl: "",
+  homeBannerUrl: "/banners/home-fastrack-batch.jpg",
 };
