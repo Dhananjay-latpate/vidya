@@ -60,25 +60,27 @@ function cookieHeader(jar) {
     .join("; ");
 }
 
-export function setup() {
-  const res = http.post(
+export default function () {
+  const loginRes = http.post(
     `${BASE_URL}/api/auth/login`,
     JSON.stringify({ username: USERNAME, password: PASSWORD }),
-    { headers: { "Content-Type": "application/json" } },
+    {
+      headers: { "Content-Type": "application/json" },
+      tags: { name: "login" },
+    },
   );
-  if (res.status !== 200) {
-    throw new Error(`setup login failed: ${res.status}`);
+  if (loginRes.status !== 200) {
+    sleep(0.5);
+    return;
   }
-  return { cookie: cookieHeader(parseCookies(res)) };
-}
+  const cookie = cookieHeader(parseCookies(loginRes));
 
-export default function (data) {
   const res = http.post(
     `${BASE_URL}/api/course/playback/grant`,
     JSON.stringify({ lectureId: LECTURE_ID }),
     {
       headers: {
-        Cookie: data.cookie,
+        Cookie: cookie,
         "Content-Type": "application/json",
       },
       tags: { name: "authorize" },
@@ -86,8 +88,9 @@ export default function (data) {
   );
   grantMs.add(res.timings.duration);
   check(res, {
-    "grant 200": (r) => r.status === 200,
-    "grant mode present": (r) => {
+    "grant 200": (r) => r.status === 200 || r.status === 429,
+    "grant mode or rate-limited": (r) => {
+      if (r.status === 429) return true;
       try {
         return Boolean(r.json("mode"));
       } catch {

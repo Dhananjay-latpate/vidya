@@ -20,9 +20,12 @@ export const createRateLimiter = ({
   message = "Too many requests",
 } = {}) => {
   const window = Math.max(1000, Number(windowMs) || 60_000);
-  const limit = Math.max(1, Number(max) || 60);
+  // max <= 0 disables the limiter (useful for staging load proofs).
+  const rawMax = Number(max);
+  const limit = Number.isFinite(rawMax) ? rawMax : 60;
 
   return (req, res, next) => {
+    if (limit <= 0) return next();
     const identity =
       req.user?.id ||
       req.ip ||
