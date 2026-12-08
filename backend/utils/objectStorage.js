@@ -8,7 +8,7 @@ import {
   AbortMultipartUploadCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
-import { createWriteStream } from "fs";
+import { createReadStream, createWriteStream, promises as fsp } from "fs";
 import { pipeline } from "stream/promises";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { isObjectStorageEnabled } from "../config/features.js";
@@ -158,6 +158,84 @@ export const abortMultipartUpload = async (key, uploadId) => {
       UploadId: uploadId,
     }),
   );
+};
+
+export const uploadPartBody = async (
+  key,
+  uploadId,
+  partNumber,
+  body,
+  contentLength,
+) => {
+  const config = storageConfig();
+  const input = {
+    Bucket: config.bucket,
+    Key: key,
+    UploadId: uploadId,
+    PartNumber: partNumber,
+    Body: body,
+  };
+  if (Number.isFinite(contentLength) && contentLength > 0) {
+    input.ContentLength = contentLength;
+  }
+  const result = await getClient().send(new UploadPartCommand(input));
+  if (!result.ETag) {
+    throw new Error(`Upload part ${partNumber} missing ETag`);
+  }
+  return { PartNumber: partNumber, ETag: result.ETag };
+};
+
+/**
+ * Stream a local file to R2/S3 with multipart upload (for CLI / workers).
+ * @param {string} key
+ * @param {string} filePath
+ * @param {{ contentType?: string, partSize?: number, onProgress?: (p: { sent: number, total: number, partNumber: number, partCount: number }) => void }} [options]
+ */
+export const uploadLocalFileMultipart = async (key, filePath, options = {}) => {
+  const stats = await fsp.stat(filePath);
+  const total = stats.size;
+  const partSize = Math.max(
+    5 * 1024 * 1024,
+    Number(options.partSize || process.env.STORAGE_UPLOAD_PART_BYTES || 16 * 1024 * 1024),
+  );
+  const contentType = options.contentType || "video/mp4";
+  const partCount = Math.max(1, Math.ceil(total / partSize));
+  const uploadId = await createMultipartUpload(key, contentType);
+  const parts = [];
+  let sent = 0;
+
+  try {
+    for (let partNumber = 1; partNumber <= partCount; partNumber += 1) {
+      const start = (partNumber - 1) * partSize;
+      const end = Math.min(start + partSize, total) - 1;
+      const length = end - start + 1;
+      const body = createReadStream(filePath, { start, end });
+      const part = await uploadPartBody(
+        key,
+        uploadId,
+        partNumber,
+        body,
+        length,
+      );
+      parts.push(part);
+      sent = end + 1;
+      options.onProgress?.({
+        sent,
+        total,
+        partNumber,
+        partCount,
+      });
+    }
+    await completeMultipartUpload(key, uploadId, parts);
+    return { key, uploadId, bytes: total, partCount };
+  } catch (error) {
+    try {
+      await abortMultipartUpload(key, uploadId);
+    } catch {
+      /* ignore */
+    }
+    throw error;
+  }
 };
 
 export const downloadObjectToFile = async (key, destPath) => {

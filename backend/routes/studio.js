@@ -18,6 +18,10 @@ import {
   cancelStudioDirectUpload,
 } from "../services/studioDirectUpload.js";
 import {
+  startStudioBulkIngest,
+  finishStudioBulkIngest,
+} from "../services/studioBulkIngest.js";
+import {
   migrateStudioLecture,
   migrateStudioCourseLegacy,
 } from "../services/studioLegacyMigrate.js";
@@ -36,6 +40,14 @@ router.post(
 router.post(
   "/courses/:courseId/lectures/upload/complete",
   completeStudioDirectUpload,
+);
+router.post(
+  "/courses/:courseId/lectures/ingest/start",
+  startStudioBulkIngest,
+);
+router.post(
+  "/courses/:courseId/lectures/ingest/finish",
+  finishStudioBulkIngest,
 );
 
 router.post(
