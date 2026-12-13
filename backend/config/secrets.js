@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import path from "path";
 import { promises as fsp } from "fs";
 import { KEYS_PATH } from "./path.js";
 
@@ -32,6 +33,7 @@ const loadSecrets = async () => {
   }
 
   if (modified) {
+    await fsp.mkdir(path.dirname(KEYS_PATH), { recursive: true });
     await fsp.writeFile(KEYS_PATH, JSON.stringify(data, null, 2));
   }
 

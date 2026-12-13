@@ -7,6 +7,7 @@
  */
 import express from "express";
 import path from "path";
+import { promises as fsp } from "fs";
 import { fileURLToPath } from "url";
 import cors from "cors";
 
@@ -16,6 +17,10 @@ const port = Number(process.env.PORT || 4173);
 
 // Backend lives next to teacher-portal in the Docker image / monorepo.
 process.chdir(path.join(__dirname, ".."));
+
+const dataPath = process.env.VIDYA_DATA_PATH || "/tmp/vidya-portal-data";
+await fsp.mkdir(dataPath, { recursive: true });
+process.env.VIDYA_DATA_PATH = dataPath;
 
 const { default: sequelize, databaseDialect } = await import(
   "../backend/config/database.js"
