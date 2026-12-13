@@ -83,19 +83,17 @@ After you pick a video in **Settings → Teaching**, a **Video uploads** panel s
 
 You can leave Teaching or browse elsewhere in VIDYA while the panel updates. Stay in the app until upload reaches 100% (iOS may pause background transfers).
 
-### PIN upload link (standalone teacher portal)
+### PIN upload link (standalone teacher portal → R2)
 
-Teachers use the **separate** app in [`teacher-portal/`](../teacher-portal/) — not the main VIDYA UI.
+Teachers use the **separate** service in [`teacher-portal/`](../teacher-portal/) — not the main VIDYA UI. That service talks to **Postgres + Cloudflare R2** itself; video bytes never pass through the main app.
 
-1. Deploy `teacher-portal` as a **second Railway service** (Root Directory `teacher-portal`). Set `VIDYA_API_URL` to the main app HTTPS origin.
-2. On the main VIDYA service set `TEACHER_PORTAL_BASE_URL` to the portal’s public HTTPS origin.
-3. Add the **portal origin** to R2 CORS `AllowedOrigins` (in addition to the main app).
-4. In **Settings → Teaching**, create a PIN upload link (batch label e.g. `Economics Batch`). Copy **URL + 6-digit PIN** (PIN shown once).
-5. Teacher opens the portal link → enters PIN → **one upload window**: select **section**, enter **topic title**, choose **multiple videos**, upload straight to R2.
+1. Deploy `teacher-portal` (repo-root Dockerfile `teacher-portal/Dockerfile`) with the same `DATABASE_URL` and `STORAGE_*` / `R2_*` as `vidya`.
+2. On `vidya` set `TEACHER_PORTAL_BASE_URL` to the portal’s public HTTPS origin.
+3. Add the **portal origin** to R2 CORS `AllowedOrigins` (`PUT`/`GET`/`HEAD`, expose `ETag`).
+4. Teaching → create PIN upload link → share **URL + 6-digit PIN**.
+5. Teacher: PIN → one window (section, title, multi-file) → browser multipart **PUT** to R2.
 
-Staff can **revoke** a link anytime. Wrong PINs are rate-limited; links expire (default 30 days from Teaching).
-
-API (proxied by the portal): `GET /api/upload-gate/:token` → `POST …/unlock` → `POST …/lectures/upload/init|complete`.
+Staff can revoke links; wrong PINs are rate-limited; default expiry 30 days from Teaching.
 
 ---
 

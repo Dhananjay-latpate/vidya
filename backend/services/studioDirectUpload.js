@@ -278,7 +278,56 @@ const lectureBelongsToCourse = (lecture, courseId) =>
   lecture?.section?.course?.id === courseId;
 
 /**
- * PIN-gate init — same R2 multipart path as Teaching studio.
+ * Resolve section for PIN-gate without requiring the lecture volume on disk.
+ * Catalog rows are created in Postgres; video bytes go straight to R2.
+ */
+const resolveGateSection = async (courseId, body, forcedSectionId) => {
+  const course = await Course.findByPk(courseId);
+  if (!course) {
+    const error = new Error("Course not found");
+    error.status = 404;
+    throw error;
+  }
+
+  const sectionId = body?.sectionId || forcedSectionId || null;
+  let section = sectionId
+    ? await Section.findOne({ where: { id: sectionId, CourseId: course.id } })
+    : await Section.findOne({
+        where: { CourseId: course.id },
+        order: [["order", "ASC"]],
+      });
+
+  if (!section) {
+    const error = new Error(
+      "Add at least one section before uploading lectures",
+    );
+    error.status = 400;
+    throw error;
+  }
+
+  const lectureTitle = sanitizeLabel(body?.title || "Lecture");
+  const originalName = String(body?.originalFilename || "").toLowerCase();
+  const extMatch = originalName.match(/\.(mp4|mkv|avi|mov|webm)$/);
+  const safeExt = extMatch ? `.${extMatch[1]}` : ".mp4";
+
+  const existing = await Lecture.findAll({
+    where: { SectionId: section.id },
+    attributes: ["order", "originalName"],
+  });
+  let maxOrder = 0;
+  for (const row of existing) {
+    const fromOrder = Number(row.order) || 0;
+    const fromName = parseInt(String(row.originalName || "").match(/^(\d+)/)?.[1] || "0", 10);
+    maxOrder = Math.max(maxOrder, fromOrder, fromName);
+  }
+  const lectureNum = maxOrder + 1;
+  const filename = `${pad2(lectureNum)} ${lectureTitle}${safeExt}`;
+
+  return { course, section, lectureTitle, safeExt, lectureNum, filename };
+};
+
+/**
+ * PIN-gate init — multipart upload goes directly to R2 (no VIDYA app hop for bytes).
  */
 export const initGateDirectUpload = async (req, res) => {
   try {
@@ -300,29 +349,34 @@ export const initGateDirectUpload = async (req, res) => {
     const partCount = Math.max(1, Math.ceil(fileSize / partSize));
     const link = req.uploadLink;
 
-    const target = await resolveUploadTarget(
+    const target = await resolveGateSection(
       link.courseId,
       req.body,
-      req.user,
-      {
-        skipStaffCheck: true,
-        forcedSectionId: link.sectionId,
-      },
+      link.sectionId,
     );
 
-    await fsp.writeFile(target.savedPath, Buffer.alloc(0));
-
-    const folder = await ensureStudioCourseFolder();
-    await syncCourseDirectory(target.course.directory, folder.id);
-
-    const lecture = await Lecture.findOne({ where: { path: target.savedPath } });
-    if (!lecture) {
-      return res
-        .status(500)
-        .json({ message: "Could not register lecture in catalog" });
-    }
+    // Create catalog row first so the R2 object key is lectures/{id}/master.ext
+    const lecture = await Lecture.create({
+      originalName: target.filename,
+      cleanedName: target.lectureTitle,
+      order: target.lectureNum,
+      type: "video",
+      path: `r2-pending/${target.filename}`,
+      duration: 0,
+      SectionId: target.section.id,
+      mediaStatus: "uploading",
+      storageProvider: "s3",
+      publishStatus: "published",
+    });
 
     const objectKey = masterObjectKey(lecture.id, target.safeExt);
+    // Stable path for workers / cancel — not a local volume file.
+    await lecture.update({
+      path: `r2://${objectKey}`,
+      objectKey,
+      processingError: null,
+    });
+
     const contentType = req.body?.contentType || "video/mp4";
     const uploadId = await createMultipartUpload(objectKey, contentType);
 
@@ -338,14 +392,6 @@ export const initGateDirectUpload = async (req, res) => {
       }),
     );
 
-    await lecture.update({
-      mediaStatus: "uploading",
-      storageProvider: "s3",
-      objectKey,
-      processingError: null,
-      duration: 0,
-    });
-
     res.status(201).json({
       mode: "r2-multipart",
       lectureId: lecture.id,
@@ -354,7 +400,7 @@ export const initGateDirectUpload = async (req, res) => {
       partSize,
       partCount,
       parts,
-      message: "Upload parts directly to cloud storage.",
+      message: "Upload parts directly to Cloudflare R2.",
     });
   } catch (error) {
     const status = error.status || 500;
@@ -415,10 +461,20 @@ export const completeGateDirectUpload = async (req, res) => {
     }
 
     await markLecturePendingById(lectureId, objectKey);
-
-    const folder = await ensureStudioCourseFolder();
-    await syncCourseDirectory(course.directory, folder.id);
     await lecture.reload();
+
+    if (lecture.SectionId) {
+      try {
+        await updateSectionDuration(lecture.SectionId);
+      } catch {
+        /* duration may stay 0 until worker probes */
+      }
+    }
+    try {
+      await updateCourseDuration(course.id);
+    } catch {
+      /* ignore */
+    }
 
     try {
       await req.uploadLink.increment("uploadCount");
@@ -433,7 +489,7 @@ export const completeGateDirectUpload = async (req, res) => {
       mediaStatus: lecture.mediaStatus,
       uploadCount: req.uploadLink.uploadCount,
       processing:
-        "Upload saved to cloud. Encoding for mobile streaming has started.",
+        "Saved to R2. Encoding for mobile streaming has started.",
     });
   } catch (error) {
     console.error("[upload-gate] complete:", error);
@@ -480,26 +536,23 @@ export const cancelGateDirectUpload = async (req, res) => {
       }
     }
 
-    if (lecture.path && fs.existsSync(lecture.path)) {
-      try {
-        const stats = await fsp.stat(lecture.path);
-        if (stats.size < MIN_MEDIA_PROBE_BYTES) {
-          await fsp.unlink(lecture.path);
-        }
-      } catch (error) {
-        console.warn("[upload-gate] unlink placeholder:", error.message);
-      }
-    }
-
     const sectionId = lecture.SectionId;
     const courseId = course.id;
     await lecture.destroy();
 
     if (sectionId) {
-      await updateSectionDuration(sectionId);
+      try {
+        await updateSectionDuration(sectionId);
+      } catch {
+        /* ignore */
+      }
     }
     if (courseId) {
-      await updateCourseDuration(courseId);
+      try {
+        await updateCourseDuration(courseId);
+      } catch {
+        /* ignore */
+      }
     }
 
     res.json({ ok: true, message: "Upload cancelled" });

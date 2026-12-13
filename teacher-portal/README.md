@@ -1,37 +1,32 @@
-# Teacher upload portal (standalone)
+# Teacher upload portal (standalone → Cloudflare R2)
 
-A **separate** one-page app for teachers. It is not part of the main VIDYA UI.
+A **separate** Railway service. Teachers never open the main VIDYA app.
 
 Flow:
 
-1. Open the shared link (needs the 6-digit PIN).
-2. After unlock, **one upload window**: choose **section**, enter **topic title**, select **one or many videos**, upload.
-3. Video bytes go **directly to Cloudflare R2** (presigned multipart). The main API only starts/finishes the upload and registers the lecture.
+1. Open the shared link + enter the **6-digit PIN**.
+2. **One upload window**: section → topic title → select multiple videos → upload.
+3. Browser uploads **directly to Cloudflare R2** (presigned multipart). This service only issues the PIN session and R2 part URLs, and writes catalog rows in Postgres.
 
 ## Deploy (Railway — second service)
 
-1. In the same Railway project, **New → GitHub Repo** (this repo).
-2. Set **Root Directory** to `teacher-portal`.
-3. Use the Dockerfile in this folder (`railway.toml` is included).
-4. Variables on the **portal** service:
-   - `VIDYA_API_URL` = public HTTPS origin of the main VIDYA service (no trailing slash), e.g. `https://vidya-xxx.up.railway.app`
-5. Variables on the **main VIDYA** service:
-   - `TEACHER_PORTAL_BASE_URL` = public HTTPS origin of this portal (no trailing slash)
-6. Generate a public domain for the portal service.
-7. **R2 CORS**: add the portal origin to AllowedOrigins (same policy as the main app).
+1. Service **teacher-portal**, repo root (Root Directory `/`).
+2. Dockerfile: `teacher-portal/Dockerfile`.
+3. Variables on **teacher-portal** (same project as `vidya`):
+   - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (or the same URL as `vidya`)
+   - `DATABASE_SSL` = same as `vidya`
+   - `STORAGE_PROVIDER` / `STORAGE_ENDPOINT` / `STORAGE_BUCKET` / `STORAGE_REGION`
+   - `STORAGE_ACCESS_KEY_ID` / `STORAGE_SECRET_ACCESS_KEY` (or `R2_*` equivalents)
+   - `PORT=8080`
+4. On **vidya**: `TEACHER_PORTAL_BASE_URL=https://<portal-domain>`
+5. **R2 CORS**: allow the portal origin for `PUT`/`GET`/`HEAD` with `ETag` exposed.
 
-Teaching → Create PIN upload link will then share `https://<portal>/<token>` instead of a path on the main app.
+Teaching → Create PIN upload link shares `https://<portal>/<token>`.
 
-## Local dev
+## Local
 
 ```bash
-# terminal 1 — main API
-npm run server
-
-# terminal 2 — portal
-cd teacher-portal
-npm install
-VIDYA_API_URL=http://127.0.0.1:31415 npm run dev
+# From repo root, with DATABASE_URL + STORAGE_* in the environment:
+cd teacher-portal && npm install && npm run build
+node api-server.mjs
 ```
-
-Open `http://127.0.0.1:4173/<publicToken>` with the PIN from Teaching.
