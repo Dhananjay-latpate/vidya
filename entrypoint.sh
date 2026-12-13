@@ -16,4 +16,13 @@ if [ "$VIDYA_PROCESS" = "media-worker" ]; then
   exec node /app/backend/scripts/media-worker.js
 fi
 
+if [ "$VIDYA_PROCESS" = "teacher-portal" ]; then
+  echo "Starting teacher portal → Cloudflare R2 (VIDYA_PROCESS=teacher-portal)"
+  DATA_DIR="${VIDYA_DATA_PATH:-/tmp/vidya-portal-data}"
+  mkdir -p "$DATA_DIR"
+  export VIDYA_DATA_PATH="$DATA_DIR"
+  export NODE_PATH=/app/backend/node_modules
+  exec node /app/teacher-portal/api-server.mjs
+fi
+
 exec node /app/backend/index.js

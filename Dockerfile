@@ -1,4 +1,4 @@
-# Stage 1: Build frontend
+# Stage 1: Build main VIDYA frontend
 FROM node:20-alpine AS frontend-builder
 WORKDIR /src
 
@@ -10,6 +10,15 @@ COPY index.html ./
 COPY vite.config.js ./
 COPY public/ ./public/
 COPY src/ ./src/
+RUN npm run build
+
+# Stage 1b: Build standalone teacher-portal SPA (PIN → R2 uploads)
+FROM node:20-alpine AS portal-builder
+WORKDIR /src/teacher-portal
+COPY teacher-portal/package.json teacher-portal/package-lock.json* ./
+RUN npm ci
+COPY teacher-portal/index.html teacher-portal/vite.config.js ./
+COPY teacher-portal/src ./src
 RUN npm run build
 
 # Stage 2: Install backend production dependencies (standalone, no workspace)
@@ -27,6 +36,10 @@ COPY backend/ ./backend/
 COPY --from=backend-deps /deps/node_modules ./backend/node_modules
 COPY assets/ /app/defaults/
 
+# Teacher portal (started when VIDYA_PROCESS=teacher-portal)
+COPY teacher-portal/api-server.mjs ./teacher-portal/api-server.mjs
+COPY --from=portal-builder /src/teacher-portal/dist ./teacher-portal/dist
+
 # FFmpeg/FFprobe are shipped by the @ffmpeg-installer / @ffprobe-installer npm
 # packages as statically linked binaries (musl-compatible), so the system
 # ffmpeg package is not installed. Fail the build if they cannot run here.
@@ -38,7 +51,9 @@ RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh
 EXPOSE 31415
 ENV VIDYA_DATA_PATH=/data
 ENV PORT=31415
+ENV NODE_PATH=/app/backend/node_modules
 
 # Persistent data: mount a Railway volume at /data (see railway.toml / README).
+# Teacher portal: set VIDYA_PROCESS=teacher-portal (no volume required; uses R2 + Postgres).
 
 ENTRYPOINT ["/entrypoint.sh"]
