@@ -36,8 +36,7 @@ COPY backend/ ./backend/
 COPY --from=backend-deps /deps/node_modules ./backend/node_modules
 COPY assets/ /app/defaults/
 
-# Teacher portal (started when VIDYA_PROCESS=teacher-portal)
-COPY teacher-portal/api-server.mjs ./teacher-portal/api-server.mjs
+# Teacher portal SPA (API entry is backend/scripts/teacher-portal-server.mjs)
 COPY --from=portal-builder /src/teacher-portal/dist ./teacher-portal/dist
 
 # FFmpeg/FFprobe are shipped by the @ffmpeg-installer / @ffprobe-installer npm
