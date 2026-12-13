@@ -173,7 +173,7 @@ const UploadGate = () => {
       updateItem(item.id, {
         phase: "uploading",
         percent: 0,
-        message: "Starting…",
+        message: "Preparing upload…",
       });
       try {
         const initData = await apiPost(
@@ -194,7 +194,8 @@ const UploadGate = () => {
           lectureId: initData.lectureId,
           uploadId: initData.uploadId,
           objectKey: initData.objectKey,
-          message: "Uploading to cloud storage…",
+          percent: 0,
+          message: "Uploading… 0%",
         });
         const parts = await uploadPartsToR2(
           item.file,
@@ -518,11 +519,38 @@ const UploadGate = () => {
                     </button>
                   </div>
                   <p className="portal-meta">{item.fileName}</p>
-                  <p className="portal-meta">{item.message}</p>
+                  <div className="portal-progress-row">
+                    <p className="portal-meta">{item.message}</p>
+                    {item.phase === "uploading" ? (
+                      <span
+                        className="portal-percent"
+                        aria-live="polite"
+                      >{`${Math.max(0, Math.min(100, item.percent || 0))}%`}</span>
+                    ) : null}
+                  </div>
                   {item.phase === "uploading" ||
-                  (item.percent > 0 && item.phase !== "ready") ? (
-                    <div className="portal-bar">
-                      <span style={{ width: `${item.percent}%` }} />
+                  (item.percent > 0 &&
+                    item.phase !== "ready" &&
+                    item.phase !== "queued") ? (
+                    <div
+                      className={`portal-bar${item.phase === "uploading" && !(item.percent > 2) ? " portal-bar--pulse" : ""}`}
+                      role="progressbar"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.max(
+                        0,
+                        Math.min(100, item.percent || 0),
+                      )}
+                    >
+                      <span
+                        className="portal-bar-fill"
+                        style={{
+                          width: `${Math.max(
+                            item.phase === "uploading" ? 2 : 0,
+                            Math.min(100, item.percent || 0),
+                          )}%`,
+                        }}
+                      />
                     </div>
                   ) : null}
                 </li>
