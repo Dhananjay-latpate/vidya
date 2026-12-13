@@ -192,14 +192,33 @@ passport.deserializeUser(async (id, done) => {
   }
 });
 
+const portalOrigins = String(process.env.TEACHER_PORTAL_ORIGINS || "")
+  .split(",")
+  .map((value) => value.trim())
+  .filter(Boolean);
+if (process.env.TEACHER_PORTAL_BASE_URL) {
+  portalOrigins.push(
+    String(process.env.TEACHER_PORTAL_BASE_URL).trim().replace(/\/$/, ""),
+  );
+}
+
 app.use(
   cors({
     origin: function (origin, callback) {
+      if (!origin) return callback(null, true);
+      if (portalOrigins.length && portalOrigins.includes(origin)) {
+        return callback(null, origin);
+      }
       callback(null, origin);
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Requested-With",
+      "X-Upload-Session",
+    ],
   }),
 );
 

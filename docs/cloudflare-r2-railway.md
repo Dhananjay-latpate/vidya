@@ -83,18 +83,19 @@ After you pick a video in **Settings → Teaching**, a **Video uploads** panel s
 
 You can leave Teaching or browse elsewhere in VIDYA while the panel updates. Stay in the app until upload reaches 100% (iOS may pause background transfers).
 
-### PIN upload link (share with teachers)
+### PIN upload link (standalone teacher portal)
 
-In **Settings → Teaching**, open a course and use **Create PIN upload link**:
+Teachers use the **separate** app in [`teacher-portal/`](../teacher-portal/) — not the main VIDYA UI.
 
-1. Set a **batch label** (e.g. `Economics Batch`, `Quality Batch`).
-2. Create the link — copy the **URL** and **6-digit PIN** (PIN is shown only once).
-3. Send both to the teacher. They open `/upload/<token>`, enter the PIN, then add topic titles and select one or many videos.
-4. Uploads use the same **direct multipart → R2** path; the media worker encodes HLS afterward.
+1. Deploy `teacher-portal` as a **second Railway service** (Root Directory `teacher-portal`). Set `VIDYA_API_URL` to the main app HTTPS origin.
+2. On the main VIDYA service set `TEACHER_PORTAL_BASE_URL` to the portal’s public HTTPS origin.
+3. Add the **portal origin** to R2 CORS `AllowedOrigins` (in addition to the main app).
+4. In **Settings → Teaching**, create a PIN upload link (batch label e.g. `Economics Batch`). Copy **URL + 6-digit PIN** (PIN shown once).
+5. Teacher opens the portal link → enters PIN → **one upload window**: select **section**, enter **topic title**, choose **multiple videos**, upload straight to R2.
 
-Staff can **revoke** a link anytime. Wrong PINs are rate-limited; links can expire (default 30 days when created from Teaching).
+Staff can **revoke** a link anytime. Wrong PINs are rate-limited; links expire (default 30 days from Teaching).
 
-Public API: `GET /api/upload-gate/:token` → `POST …/unlock` → `POST …/lectures/upload/init|complete` (Bearer session from unlock).
+API (proxied by the portal): `GET /api/upload-gate/:token` → `POST …/unlock` → `POST …/lectures/upload/init|complete`.
 
 ---
 

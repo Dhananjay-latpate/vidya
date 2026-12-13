@@ -1,0 +1,13 @@
+# Separate Railway service for the teacher upload portal.
+# Set VIDYA_API_URL to the main VIDYA public HTTPS origin (no trailing slash).
+# Set TEACHER_PORTAL_BASE_URL on the main VIDYA service to this portal's public URL.
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+healthcheckPath = "/"
+healthcheckTimeout = 120
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5

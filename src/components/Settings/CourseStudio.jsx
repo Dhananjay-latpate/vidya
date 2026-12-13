@@ -488,9 +488,10 @@ const CourseStudio = () => {
                   Teacher PIN upload link
                 </div>
                 <p className="teaching-hint" style={{ margin: 0 }}>
-                  Share a special URL plus a 6-digit PIN so a teacher can upload
-                  a whole batch (topic titles + videos) straight to R2 — no
-                  admin login needed.
+                  Creates a link for the standalone teacher portal (separate
+                  from this app). Share the URL + 6-digit PIN. Teachers unlock
+                  one upload window: pick section, enter title, select multiple
+                  videos — bytes go straight to R2.
                 </p>
                 <label className="teaching-section-label">
                   Batch label

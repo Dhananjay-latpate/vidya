@@ -28,8 +28,22 @@ const publicBaseUrl = (req) => {
   return `${proto}://${host}`;
 };
 
+/** Prefer the standalone teacher-portal origin when configured. */
+const teacherPortalBaseUrl = (req) => {
+  const configured = String(process.env.TEACHER_PORTAL_BASE_URL || "")
+    .trim()
+    .replace(/\/$/, "");
+  if (configured) return configured;
+  return publicBaseUrl(req);
+};
+
 const serializeStaffLink = (link, req, pinOnce = null) => {
   const token = link.publicToken;
+  const portalBase = teacherPortalBaseUrl(req);
+  const usesStandalonePortal = Boolean(
+    String(process.env.TEACHER_PORTAL_BASE_URL || "").trim(),
+  );
+  const path = usesStandalonePortal ? `/${token}` : `/upload/${token}`;
   return {
     id: link.id,
     batchLabel: link.batchLabel,
@@ -41,8 +55,9 @@ const serializeStaffLink = (link, req, pinOnce = null) => {
     uploadCount: link.uploadCount,
     createdAt: link.createdAt,
     lastUsedAt: link.lastUsedAt,
-    path: `/upload/${token}`,
-    url: `${publicBaseUrl(req)}/upload/${token}`,
+    path,
+    url: `${portalBase}${path}`,
+    portalStandalone: usesStandalonePortal,
     /** Plain PIN is only returned at creation time. */
     pin: pinOnce,
   };
