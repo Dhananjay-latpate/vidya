@@ -17,12 +17,15 @@ if (!apiTarget) {
 const app = express();
 
 if (apiTarget) {
+  // Express strips the "/api" mount prefix from req.url; put it back so the
+  // upstream VIDYA service receives /api/upload-gate/...
   app.use(
     "/api",
     createProxyMiddleware({
       target: apiTarget,
       changeOrigin: true,
       xfwd: true,
+      pathRewrite: (path) => `/api${path}`,
     }),
   );
 }
