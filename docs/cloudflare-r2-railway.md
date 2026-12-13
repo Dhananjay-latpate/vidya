@@ -83,6 +83,19 @@ After you pick a video in **Settings → Teaching**, a **Video uploads** panel s
 
 You can leave Teaching or browse elsewhere in VIDYA while the panel updates. Stay in the app until upload reaches 100% (iOS may pause background transfers).
 
+### PIN upload link (share with teachers)
+
+In **Settings → Teaching**, open a course and use **Create PIN upload link**:
+
+1. Set a **batch label** (e.g. `Economics Batch`, `Quality Batch`).
+2. Create the link — copy the **URL** and **6-digit PIN** (PIN is shown only once).
+3. Send both to the teacher. They open `/upload/<token>`, enter the PIN, then add topic titles and select one or many videos.
+4. Uploads use the same **direct multipart → R2** path; the media worker encodes HLS afterward.
+
+Staff can **revoke** a link anytime. Wrong PINs are rate-limited; links can expire (default 30 days when created from Teaching).
+
+Public API: `GET /api/upload-gate/:token` → `POST …/unlock` → `POST …/lectures/upload/init|complete` (Bearer session from unlock).
+
 ---
 
 ## 4. Verify connectivity

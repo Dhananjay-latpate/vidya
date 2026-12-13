@@ -2,14 +2,41 @@ import { useState, useEffect } from "react";
 import FirstStartUp from "./pages/FirstStartUp";
 import Background from "./components/Background/Background";
 import AnimatedRoutes from "./AnimatedRoutes";
+import TeacherUpload from "./pages/TeacherUpload";
 import { AuthProvider } from "./context/AuthContext";
 import { UploadJobsProvider } from "./context/UploadJobsContext";
 import UploadProgressPanel from "./components/Settings/UploadProgressPanel";
 import "./style.css";
 import "./styles/mobile-app.css";
 import axios from "./api/axiosInstance.js";
-import { BrowserRouter as Router } from "react-router-dom";
+import {
+  BrowserRouter as Router,
+  Routes,
+  Route,
+  useLocation,
+} from "react-router-dom";
 import { SkeletonLoader } from "./assets/index.jsx";
+
+const AppShell = ({ firstStartUp }) => {
+  const location = useLocation();
+  const isTeacherUpload = location.pathname.startsWith("/upload/");
+
+  if (isTeacherUpload) {
+    return (
+      <Routes>
+        <Route path="/upload/:token" element={<TeacherUpload />} />
+      </Routes>
+    );
+  }
+
+  return (
+    <>
+      <Background />
+      {firstStartUp ? <FirstStartUp /> : <AnimatedRoutes />}
+      <UploadProgressPanel />
+    </>
+  );
+};
 
 const App = () => {
   const [data, setData] = useState(null);
@@ -39,9 +66,7 @@ const App = () => {
     <Router>
       <AuthProvider>
         <UploadJobsProvider>
-          <Background />
-          {data ? <FirstStartUp /> : <AnimatedRoutes />}
-          <UploadProgressPanel />
+          <AppShell firstStartUp={data} />
         </UploadJobsProvider>
       </AuthProvider>
     </Router>

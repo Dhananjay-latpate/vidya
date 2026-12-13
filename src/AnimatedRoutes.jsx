@@ -12,17 +12,31 @@ import Home from "./pages/Home";
 import LogIn from "./pages/LogIn";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Courses from "./pages/Courses";
+import TeacherUpload from "./pages/TeacherUpload";
 import { useAuth } from "./context/AuthContext";
 
 const AnimatedRoutes = () => {
   const location = useLocation();
   const { category } = useAuth();
+  const isTeacherUpload = location.pathname.startsWith("/upload/");
+
+  if (isTeacherUpload) {
+    return (
+      <AnimatePresence mode="wait">
+        <Routes location={location} key={location.pathname}>
+          <Route path="/upload/:token" element={<TeacherUpload />} />
+        </Routes>
+      </AnimatePresence>
+    );
+  }
+
   return (
     <div className="main">
       <div className="container">
         <AnimatePresence mode="wait">
           <Routes location={location} key={location.pathname}>
             <Route path="/login" element={<LogIn />} />
+            <Route path="/upload/:token" element={<TeacherUpload />} />
             <Route element={<ProtectedRoute />}>
               <Route path="/" element={<Home category={category} />} />
               <Route path="/courses" element={<Courses />} />

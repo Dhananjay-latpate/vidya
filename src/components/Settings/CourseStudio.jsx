@@ -75,6 +75,21 @@ const CourseStudio = () => {
   const [lectureTitle, setLectureTitle] = useState("Lecture");
   const [sectionSelections, setSectionSelections] = useState({});
   const [loading, setLoading] = useState(true);
+  const [batchLabels, setBatchLabels] = useState({});
+  const [uploadLinks, setUploadLinks] = useState([]);
+  const [createdLinkByCourse, setCreatedLinkByCourse] = useState({});
+  const [creatingLinkFor, setCreatingLinkFor] = useState(null);
+
+  const refreshUploadLinks = async () => {
+    try {
+      const { data } = await axios.get("/api/studio/upload-links", {
+        withCredentials: true,
+      });
+      setUploadLinks(data.links || []);
+    } catch (error) {
+      console.error(error);
+    }
+  };
 
   const refreshCourses = async () => {
     setLoading(true);
@@ -96,6 +111,7 @@ const CourseStudio = () => {
 
   useEffect(() => {
     refreshCourses();
+    refreshUploadLinks();
   }, []);
 
   useEffect(() => {
@@ -257,6 +273,79 @@ const CourseStudio = () => {
       });
   };
 
+  const createTeacherLink = async (course) => {
+    const batchLabel =
+      (batchLabels[course.id] || "").trim() ||
+      `${course.cleanedName || course.originalName} batch`;
+    const sectionId =
+      sectionSelections[course.id] || course.sections?.[0]?.id || null;
+    setCreatingLinkFor(course.id);
+    try {
+      const { data } = await axios.post(
+        "/api/studio/upload-links",
+        {
+          courseId: course.id,
+          sectionId,
+          batchLabel,
+          expiresInDays: 30,
+        },
+        { withCredentials: true },
+      );
+      setCreatedLinkByCourse((prev) => ({
+        ...prev,
+        [course.id]: data.link,
+      }));
+      setToastType("success");
+      setToastMessage("Teacher upload link created — copy URL and PIN now");
+      setShowToast(true);
+      await refreshUploadLinks();
+    } catch (error) {
+      setToastType("error");
+      setToastMessage(
+        error.response?.data?.message || "Could not create upload link",
+      );
+      setShowToast(true);
+    } finally {
+      setCreatingLinkFor(null);
+    }
+  };
+
+  const copyText = async (value, label) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setToastType("success");
+      setToastMessage(`${label} copied`);
+      setShowToast(true);
+    } catch {
+      setToastType("error");
+      setToastMessage("Could not copy — select the text manually");
+      setShowToast(true);
+    }
+  };
+
+  const revokeLink = async (linkId) => {
+    try {
+      await axios.delete(`/api/studio/upload-links/${linkId}`, {
+        withCredentials: true,
+      });
+      setToastType("success");
+      setToastMessage("Upload link revoked");
+      setShowToast(true);
+      await refreshUploadLinks();
+    } catch (error) {
+      setToastType("error");
+      setToastMessage(
+        error.response?.data?.message || "Could not revoke link",
+      );
+      setShowToast(true);
+    }
+  };
+
+  const linksForCourse = (courseId) =>
+    uploadLinks.filter(
+      (link) => link.courseId === courseId && link.isActive,
+    );
+
   return (
     <div className="settings-content">
       {showToast && (
@@ -393,6 +482,134 @@ const CourseStudio = () => {
                   }}
                 />
               </label>
+
+              <div className="teaching-link-panel">
+                <div className="teaching-lecture-list-title">
+                  Teacher PIN upload link
+                </div>
+                <p className="teaching-hint" style={{ margin: 0 }}>
+                  Share a special URL plus a 6-digit PIN so a teacher can upload
+                  a whole batch (topic titles + videos) straight to R2 — no
+                  admin login needed.
+                </p>
+                <label className="teaching-section-label">
+                  Batch label
+                  <input
+                    className="input"
+                    value={
+                      batchLabels[course.id] ??
+                      `${course.cleanedName || course.originalName} batch`
+                    }
+                    onChange={(e) =>
+                      setBatchLabels((prev) => ({
+                        ...prev,
+                        [course.id]: e.target.value,
+                      }))
+                    }
+                    placeholder="e.g. Economics Batch"
+                  />
+                </label>
+                <motion.button
+                  type="button"
+                  className="teaching-primary-btn"
+                  style={{ background: "#00a6a6" }}
+                  whileTap={{ scale: 0.97 }}
+                  disabled={creatingLinkFor === course.id}
+                  onClick={() => createTeacherLink(course)}
+                >
+                  {creatingLinkFor === course.id
+                    ? "Creating…"
+                    : "Create PIN upload link"}
+                </motion.button>
+
+                {createdLinkByCourse[course.id]?.pin ? (
+                  <div className="teaching-link-created">
+                    <div>
+                      <strong>PIN (shown once):</strong>{" "}
+                      {createdLinkByCourse[course.id].pin}
+                    </div>
+                    <div>
+                      <strong>URL:</strong>{" "}
+                      <code>{createdLinkByCourse[course.id].url}</code>
+                    </div>
+                    <div className="teaching-link-row">
+                      <motion.button
+                        type="button"
+                        className="teaching-retry-btn"
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() =>
+                          copyText(
+                            createdLinkByCourse[course.id].url,
+                            "Upload URL",
+                          )
+                        }
+                      >
+                        Copy URL
+                      </motion.button>
+                      <motion.button
+                        type="button"
+                        className="teaching-retry-btn"
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() =>
+                          copyText(
+                            createdLinkByCourse[course.id].pin,
+                            "PIN",
+                          )
+                        }
+                      >
+                        Copy PIN
+                      </motion.button>
+                      <motion.button
+                        type="button"
+                        className="teaching-retry-btn"
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() =>
+                          copyText(
+                            `Upload link: ${createdLinkByCourse[course.id].url}\nPIN: ${createdLinkByCourse[course.id].pin}\nBatch: ${createdLinkByCourse[course.id].batchLabel}`,
+                            "Share message",
+                          )
+                        }
+                      >
+                        Copy share message
+                      </motion.button>
+                    </div>
+                  </div>
+                ) : null}
+
+                {linksForCourse(course.id).length > 0 ? (
+                  <ul className="teaching-link-list">
+                    {linksForCourse(course.id).map((link) => (
+                      <li key={link.id} className="teaching-link-list-item">
+                        <span>
+                          {link.batchLabel} · {link.uploadCount}
+                          {link.maxUploads != null
+                            ? `/${link.maxUploads}`
+                            : ""}{" "}
+                          uploads
+                        </span>
+                        <div className="teaching-link-row">
+                          <motion.button
+                            type="button"
+                            className="teaching-retry-btn"
+                            whileTap={{ scale: 0.97 }}
+                            onClick={() => copyText(link.url, "Upload URL")}
+                          >
+                            Copy URL
+                          </motion.button>
+                          <motion.button
+                            type="button"
+                            className="teaching-retry-btn"
+                            whileTap={{ scale: 0.97 }}
+                            onClick={() => revokeLink(link.id)}
+                          >
+                            Revoke
+                          </motion.button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
 
               {course.sections?.some((section) => section.lectures?.length) ? (
                 <div className="teaching-lecture-list">
