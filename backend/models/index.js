@@ -13,6 +13,7 @@ import TagsAndBookmark from "./TagsAndBookmark.js";
 import CourseProgress from "./CourseProgress.js";
 import Enrollment from "./Enrollment.js";
 import Announcement from "./Announcement.js";
+import UploadLink from "./UploadLink.js";
 import sequelize from "../config/database.js";
 import { Op } from "sequelize";
 import { dateOnOrAfterDaysAgo } from "../utils/queryHelpers.js";
@@ -134,6 +135,31 @@ User.hasMany(Announcement, {
   hooks: true,
 });
 Announcement.belongsTo(User, { foreignKey: "authorUserId", as: "author" });
+
+Course.hasMany(UploadLink, {
+  foreignKey: "courseId",
+  as: "uploadLinks",
+  onDelete: "CASCADE",
+  hooks: true,
+});
+UploadLink.belongsTo(Course, { foreignKey: "courseId", as: "course" });
+Section.hasMany(UploadLink, {
+  foreignKey: "sectionId",
+  as: "uploadLinks",
+  onDelete: "SET NULL",
+  hooks: true,
+});
+UploadLink.belongsTo(Section, { foreignKey: "sectionId", as: "section" });
+User.hasMany(UploadLink, {
+  foreignKey: "createdByUserId",
+  as: "uploadLinks",
+  onDelete: "CASCADE",
+  hooks: true,
+});
+UploadLink.belongsTo(User, {
+  foreignKey: "createdByUserId",
+  as: "createdBy",
+});
 
 const transformWatchtimeData = (data, maxCategories = 5) => {
   const result = {
@@ -333,6 +359,7 @@ export {
   CourseProgress,
   Enrollment,
   Announcement,
+  UploadLink,
   TrackingSystem,
   Op,
 };

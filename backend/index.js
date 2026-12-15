@@ -18,6 +18,7 @@ import dashboardRoutes from "./routes/dashboard.js";
 import userRoutes from "./routes/user.js";
 import searchRoutes from "./routes/search.js";
 import studioRoutes from "./routes/studio.js";
+import uploadGateRoutes from "./routes/uploadGate.js";
 import enrollmentRoutes from "./routes/enrollment.js";
 import announcementRoutes from "./routes/announcements.js";
 import storageRoutes from "./routes/storage.js";
@@ -191,14 +192,33 @@ passport.deserializeUser(async (id, done) => {
   }
 });
 
+const portalOrigins = String(process.env.TEACHER_PORTAL_ORIGINS || "")
+  .split(",")
+  .map((value) => value.trim())
+  .filter(Boolean);
+if (process.env.TEACHER_PORTAL_BASE_URL) {
+  portalOrigins.push(
+    String(process.env.TEACHER_PORTAL_BASE_URL).trim().replace(/\/$/, ""),
+  );
+}
+
 app.use(
   cors({
     origin: function (origin, callback) {
+      if (!origin) return callback(null, true);
+      if (portalOrigins.length && portalOrigins.includes(origin)) {
+        return callback(null, origin);
+      }
       callback(null, origin);
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Requested-With",
+      "X-Upload-Session",
+    ],
   }),
 );
 
@@ -246,6 +266,7 @@ app.use("/api/instructor", instructorRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/search", searchRoutes);
 app.use("/api/studio", studioRoutes);
+app.use("/api/upload-gate", uploadGateRoutes);
 app.use("/api/enrollments", enrollmentRoutes);
 app.use("/api/announcements", announcementRoutes);
 app.use("/api/admin/storage", storageRoutes);

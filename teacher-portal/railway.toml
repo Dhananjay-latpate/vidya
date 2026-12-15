@@ -1,0 +1,13 @@
+# Prefer service settings in Railway:
+#   Root Directory: /
+#   Dockerfile path: Dockerfile.teacher-portal
+#   Healthcheck: /healthz
+#
+# This file is intentionally minimal so the root railway.toml
+# (main VIDYA app) does not hijack this service's build.
+
+[deploy]
+healthcheckPath = "/healthz"
+healthcheckTimeout = 180
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5

@@ -21,6 +21,11 @@ import {
   migrateStudioLecture,
   migrateStudioCourseLegacy,
 } from "../services/studioLegacyMigrate.js";
+import {
+  createUploadLink,
+  listUploadLinks,
+  revokeUploadLink,
+} from "../controllers/uploadLinkController.js";
 
 const router = Router();
 
@@ -29,6 +34,10 @@ router.use(isAuthenticated, isStaff);
 router.get("/courses", listStudioCourses);
 router.post("/courses", createStudioCourse);
 router.post("/courses/:courseId/sections", addStudioSection);
+
+router.get("/upload-links", listUploadLinks);
+router.post("/upload-links", createUploadLink);
+router.delete("/upload-links/:id", revokeUploadLink);
 router.post(
   "/courses/:courseId/lectures/upload/init",
   initStudioDirectUpload,

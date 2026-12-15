@@ -4982,3 +4982,348 @@ video::-moz-media-controls {
   gap: 1rem;
   max-width: 36rem;
 }
+
+/* —— Teacher PIN upload gate —— */
+.teacher-upload-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  position: relative;
+  overflow-x: hidden;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(255, 181, 167, 0.35), transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, rgba(0, 166, 166, 0.18), transparent 50%),
+    linear-gradient(165deg, #f7f1ec 0%, #efe4dc 42%, #e8ddd4 100%);
+  color: #45312d;
+  font-family: "Poppins", sans-serif;
+}
+
+.teacher-upload-glow {
+  pointer-events: none;
+  position: absolute;
+  inset: auto -20% 10% -20%;
+  height: 40%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 181, 167, 0.28),
+    transparent 70%
+  );
+  filter: blur(8px);
+}
+
+.teacher-upload-shell {
+  position: relative;
+  z-index: 1;
+  width: min(42rem, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 2rem 0 3.5rem;
+}
+
+.teacher-upload-brand {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.72;
+  margin-bottom: 1.25rem;
+}
+
+.teacher-upload-card,
+.teacher-upload-studio {
+  background: rgba(255, 252, 249, 0.82);
+  border: 1px solid rgba(69, 49, 45, 0.08);
+  border-radius: 1.25rem;
+  padding: 1.75rem 1.5rem 1.85rem;
+  box-shadow: 0 18px 50px rgba(69, 49, 45, 0.08);
+  backdrop-filter: blur(10px);
+}
+
+.teacher-upload-kicker {
+  margin: 0 0 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #00a6a6;
+}
+
+.teacher-upload-title {
+  margin: 0;
+  font-size: clamp(1.55rem, 4vw, 2rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.teacher-upload-sub {
+  margin: 0.55rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  opacity: 0.82;
+}
+
+.teacher-pin-row {
+  display: flex;
+  gap: 0.55rem;
+  margin: 1.5rem 0 1rem;
+  justify-content: space-between;
+}
+
+.teacher-pin-cell {
+  width: 100%;
+  aspect-ratio: 1;
+  max-width: 3.25rem;
+  border: 1.5px solid rgba(69, 49, 45, 0.18);
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.9);
+  text-align: center;
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: #45312d;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.teacher-pin-cell:focus {
+  border-color: #00a6a6;
+  box-shadow: 0 0 0 3px rgba(0, 166, 166, 0.18);
+}
+
+.teacher-upload-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  border: none;
+  border-radius: 0.85rem;
+  padding: 0.9rem 1.1rem;
+  background: #45312d;
+  color: #fff8f4;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.teacher-upload-cta:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.teacher-upload-cta--secondary {
+  background: #00a6a6;
+}
+
+.teacher-upload-cta--file {
+  width: auto;
+  flex: 1;
+  background: #45312d;
+  cursor: pointer;
+}
+
+.teacher-upload-error {
+  margin: 0.75rem 0;
+  color: #b42318;
+  font-size: 0.9rem;
+}
+
+.teacher-upload-studio-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.teacher-upload-lockout {
+  border: 1px solid rgba(69, 49, 45, 0.2);
+  background: transparent;
+  color: #45312d;
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.teacher-upload-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.teacher-upload-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  opacity: 0.8;
+  margin-top: 0.35rem;
+}
+
+.teacher-upload-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1.5px solid rgba(69, 49, 45, 0.14);
+  border-radius: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  background: rgba(255, 255, 255, 0.92);
+  font-family: inherit;
+  font-size: 0.95rem;
+  color: #45312d;
+}
+
+.teacher-upload-input--inline {
+  padding: 0.45rem 0.65rem;
+  font-weight: 600;
+}
+
+.teacher-upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 0.85rem;
+}
+
+.teacher-upload-actions .teacher-upload-cta {
+  width: auto;
+  flex: 1;
+  min-width: 9rem;
+}
+
+.teacher-upload-hint,
+.teacher-upload-empty {
+  margin: 0.85rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  opacity: 0.72;
+}
+
+.teacher-upload-queue {
+  list-style: none;
+  margin: 1.35rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.teacher-upload-item {
+  border: 1px solid rgba(69, 49, 45, 0.1);
+  border-radius: 0.9rem;
+  padding: 0.85rem 0.9rem;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.teacher-upload-item--ready {
+  border-color: rgba(0, 166, 166, 0.35);
+}
+
+.teacher-upload-item--failed {
+  border-color: rgba(180, 35, 24, 0.35);
+}
+
+.teacher-upload-item-top {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.teacher-upload-remove {
+  border: none;
+  background: transparent;
+  color: #45312d;
+  opacity: 0.65;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.teacher-upload-file,
+.teacher-upload-status {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+  opacity: 0.78;
+}
+
+.teacher-upload-bar {
+  margin-top: 0.55rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: rgba(69, 49, 45, 0.1);
+  overflow: hidden;
+}
+
+.teacher-upload-bar > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #00a6a6, #ffb5a7);
+  border-radius: inherit;
+  transition: width 0.2s ease;
+}
+
+.teaching-link-panel {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid rgba(69, 49, 45, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.teaching-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.teaching-link-created {
+  margin-top: 0.35rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.75rem;
+  background: rgba(0, 166, 166, 0.1);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.teaching-link-created code {
+  word-break: break-all;
+}
+
+.teaching-link-list {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.teaching-link-list-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+}
+
+.teaching-link-list-item span {
+  opacity: 0.85;
+}
+
+@media (max-width: 520px) {
+  .teacher-upload-shell {
+    width: min(100%, calc(100% - 1.25rem));
+    padding-top: 1.25rem;
+  }
+
+  .teacher-pin-row {
+    gap: 0.35rem;
+  }
+
+  .teacher-pin-cell {
+    font-size: 1.15rem;
+  }
+}
