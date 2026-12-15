@@ -62,6 +62,10 @@ body {
   padding: 2.25rem 0 3rem;
 }
 
+.portal-shell:has(.portal-stats) {
+  width: min(64rem, calc(100% - 1.5rem));
+}
+
 .portal-card {
   background: var(--panel);
   border: 1px solid var(--line);
