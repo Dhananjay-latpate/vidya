@@ -1,5 +1,6 @@
 import {
   Course,
+  Lecture,
   Section,
   UploadLink,
 } from "../models/index.js";
@@ -10,12 +11,18 @@ import {
   generateSixDigitPin,
   hashPin,
   isValidPinFormat,
+  isValidUnlockPinFormat,
   linkIsUsable,
+  matchesAdminPin,
+  normalizeUnlockPin,
   recordFailedPin,
   SESSION_TTL_SECONDS,
+  signAdminSession,
   signUploadSession,
   verifyPin,
 } from "../services/uploadLinkAuth.js";
+import { headObject } from "../utils/objectStorage.js";
+import { isObjectStorageEnabled } from "../config/features.js";
 
 const assertCourseStaff = (user, course) => {
   if (user?.role === "admin") return true;
@@ -254,9 +261,11 @@ export const getUploadGateMeta = async (req, res) => {
 
 export const unlockUploadGate = async (req, res) => {
   try {
-    const pin = String(req.body?.pin || "").trim();
-    if (!isValidPinFormat(pin)) {
-      return res.status(400).json({ message: "Enter the 6-digit PIN" });
+    const rawPin = String(req.body?.pin || "").trim();
+    if (!isValidUnlockPinFormat(rawPin)) {
+      return res
+        .status(400)
+        .json({ message: "Enter the 6-character PIN" });
     }
 
     const link = await UploadLink.findOne({
@@ -279,12 +288,50 @@ export const unlockUploadGate = async (req, res) => {
       return res.status(404).json({ message: "Upload link not found" });
     }
 
+    const sections = await Section.findAll({
+      where: { CourseId: link.courseId },
+      attributes: ["id", "cleanedName", "originalName", "order"],
+      order: [["order", "ASC"]],
+    });
+    const sectionPayload = sections.map((section) => ({
+      id: section.id,
+      name: section.cleanedName || section.originalName,
+    }));
+    const courseName =
+      link.course?.cleanedName || link.course?.originalName || null;
+
+    // Admin PIN unlocks the inventory dashboard (does not require link upload quota).
+    if (matchesAdminPin(rawPin)) {
+      if (!link.isActive) {
+        return res
+          .status(410)
+          .json({ message: "This upload link is revoked" });
+      }
+      const sessionToken = signAdminSession(link);
+      return res.json({
+        role: "admin",
+        sessionToken,
+        expiresInSeconds: SESSION_TTL_SECONDS,
+        batchLabel: link.batchLabel,
+        courseId: link.courseId,
+        courseName,
+        sectionId: link.sectionId,
+        sections: sectionPayload,
+        uploadCount: link.uploadCount,
+        maxUploads: link.maxUploads,
+      });
+    }
+
     const usable = linkIsUsable(link);
     if (!usable.ok) {
       return res.status(usable.status).json({ message: usable.message });
     }
 
-    if (!verifyPin(pin, link.pinHash, link.pinSalt)) {
+    const teacherPin = normalizeUnlockPin(rawPin);
+    if (
+      !isValidPinFormat(teacherPin) ||
+      !verifyPin(teacherPin, link.pinHash, link.pinSalt)
+    ) {
       await recordFailedPin(link);
       return res.status(401).json({ message: "Incorrect PIN" });
     }
@@ -293,28 +340,139 @@ export const unlockUploadGate = async (req, res) => {
     await link.update({ lastUsedAt: new Date() });
 
     const sessionToken = signUploadSession(link);
-    const sections = await Section.findAll({
-      where: { CourseId: link.courseId },
-      attributes: ["id", "cleanedName", "originalName", "order"],
-      order: [["order", "ASC"]],
-    });
 
     res.json({
+      role: "teacher",
       sessionToken,
       expiresInSeconds: SESSION_TTL_SECONDS,
       batchLabel: link.batchLabel,
       courseId: link.courseId,
-      courseName:
-        link.course?.cleanedName || link.course?.originalName || null,
+      courseName,
       sectionId: link.sectionId,
-      sections: sections.map((section) => ({
-        id: section.id,
-        name: section.cleanedName || section.originalName,
-      })),
+      sections: sectionPayload,
     });
   } catch (error) {
     console.error("[upload-link] unlock:", error);
     res.status(500).json({ message: "Could not unlock upload link" });
+  }
+};
+
+const formatBytes = (bytes) => {
+  const n = Number(bytes);
+  if (!Number.isFinite(n) || n < 0) return null;
+  if (n < 1024) return `${n} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = n / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value.toFixed(value >= 10 ? 1 : 2)} ${units[unit]}`;
+};
+
+const resolveObjectKey = (lecture) => {
+  if (lecture.objectKey) return lecture.objectKey;
+  const path = String(lecture.path || "");
+  if (path.startsWith("r2://")) return path.slice(5);
+  return null;
+};
+
+export const getUploadGateAdminInventory = async (req, res) => {
+  try {
+    const link = req.uploadLink;
+    const course = await Course.findByPk(link.courseId, {
+      attributes: ["id", "cleanedName", "originalName"],
+    });
+
+    const lectures = await Lecture.findAll({
+      include: [
+        {
+          model: Section,
+          as: "section",
+          required: true,
+          where: { CourseId: link.courseId },
+          attributes: ["id", "cleanedName", "originalName", "order"],
+        },
+      ],
+      order: [
+        [{ model: Section, as: "section" }, "order", "ASC"],
+        ["order", "ASC"],
+        ["createdAt", "ASC"],
+      ],
+    });
+
+    const storageEnabled = isObjectStorageEnabled();
+    const sized = [];
+    const concurrency = 6;
+    for (let i = 0; i < lectures.length; i += concurrency) {
+      const chunk = lectures.slice(i, i + concurrency);
+      const rows = await Promise.all(
+        chunk.map(async (lecture) => {
+          const objectKey = resolveObjectKey(lecture);
+          let bytes = null;
+          let inCloud = false;
+          if (storageEnabled && objectKey) {
+            try {
+              const head = await headObject(objectKey);
+              bytes = Number(head.ContentLength);
+              inCloud = true;
+            } catch {
+              inCloud = false;
+            }
+          }
+          return {
+            id: lecture.id,
+            title: lecture.cleanedName || lecture.originalName,
+            originalName: lecture.originalName,
+            order: lecture.order,
+            mediaStatus: lecture.mediaStatus,
+            publishStatus: lecture.publishStatus,
+            sectionId: lecture.section?.id || null,
+            sectionName:
+              lecture.section?.cleanedName ||
+              lecture.section?.originalName ||
+              null,
+            objectKey,
+            bytes: Number.isFinite(bytes) ? bytes : null,
+            sizeLabel: formatBytes(bytes),
+            inCloud,
+            createdAt: lecture.createdAt,
+            updatedAt: lecture.updatedAt,
+            processingError: lecture.processingError || null,
+          };
+        }),
+      );
+      sized.push(...rows);
+    }
+
+    const totalBytes = sized.reduce(
+      (sum, row) => sum + (Number(row.bytes) || 0),
+      0,
+    );
+    const byStatus = sized.reduce((acc, row) => {
+      const key = row.mediaStatus || "unknown";
+      acc[key] = (acc[key] || 0) + 1;
+      return acc;
+    }, {});
+
+    res.json({
+      role: "admin",
+      batchLabel: link.batchLabel,
+      courseId: link.courseId,
+      courseName: course?.cleanedName || course?.originalName || null,
+      linkUploadCount: link.uploadCount,
+      maxUploads: link.maxUploads,
+      lectureCount: sized.length,
+      inCloudCount: sized.filter((row) => row.inCloud).length,
+      totalBytes,
+      totalSizeLabel: formatBytes(totalBytes) || "0 B",
+      byStatus,
+      lectures: sized,
+    });
+  } catch (error) {
+    console.error("[upload-link] admin inventory:", error);
+    res.status(500).json({ message: "Could not load upload inventory" });
   }
 };
 

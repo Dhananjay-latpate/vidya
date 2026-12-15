@@ -36,6 +36,39 @@ export const verifyPin = (pin, pinHash, pinSalt) => {
 
 export const isValidPinFormat = (pin) => /^\d{6}$/.test(String(pin || ""));
 
+/** Teacher PIN is 6 digits; admin PIN is 6 alphanumeric (e.g. ACRA50). */
+export const isValidUnlockPinFormat = (pin) =>
+  /^[A-Za-z0-9]{6}$/.test(String(pin || "").trim());
+
+export const normalizeUnlockPin = (pin) =>
+  String(pin || "")
+    .trim()
+    .replace(/\s+/g, "")
+    .toUpperCase();
+
+/**
+ * Portal-wide admin PIN (not per-link). Default ACRA50.
+ * Set TEACHER_PORTAL_ADMIN_PIN to override.
+ */
+export const getConfiguredAdminPin = () =>
+  normalizeUnlockPin(process.env.TEACHER_PORTAL_ADMIN_PIN || "ACRA50");
+
+export const matchesAdminPin = (pin) => {
+  const incoming = normalizeUnlockPin(pin);
+  const expected = getConfiguredAdminPin();
+  if (!incoming || !expected || incoming.length !== expected.length) {
+    return false;
+  }
+  try {
+    return crypto.timingSafeEqual(
+      Buffer.from(incoming),
+      Buffer.from(expected),
+    );
+  } catch {
+    return false;
+  }
+};
+
 export const linkIsUsable = (link) => {
   if (!link?.isActive) {
     return { ok: false, status: 410, message: "This upload link is revoked" };
@@ -83,10 +116,24 @@ export const signUploadSession = (link) =>
   jwt.sign(
     {
       typ: "upload-link",
+      role: "teacher",
       linkId: link.id,
       courseId: link.courseId,
       sectionId: link.sectionId || null,
       createdByUserId: link.createdByUserId,
+    },
+    jwtSecret,
+    { expiresIn: SESSION_TTL_SECONDS },
+  );
+
+export const signAdminSession = (link) =>
+  jwt.sign(
+    {
+      typ: "upload-admin",
+      role: "admin",
+      linkId: link.id,
+      courseId: link.courseId,
+      sectionId: link.sectionId || null,
     },
     jwtSecret,
     { expiresIn: SESSION_TTL_SECONDS },
@@ -97,6 +144,17 @@ export const verifyUploadSession = (token) => {
   try {
     const decoded = jwt.verify(token, jwtSecret);
     if (decoded?.typ !== "upload-link" || !decoded.linkId) return null;
+    return decoded;
+  } catch {
+    return null;
+  }
+};
+
+export const verifyAdminSession = (token) => {
+  if (!token) return null;
+  try {
+    const decoded = jwt.verify(token, jwtSecret);
+    if (decoded?.typ !== "upload-admin" || !decoded.linkId) return null;
     return decoded;
   } catch {
     return null;

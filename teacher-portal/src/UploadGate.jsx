@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { apiGet, apiPost, uploadPartsToR2 } from "./api.js";
+import AdminInventory from "./AdminInventory.jsx";
 
 const SESSION_PREFIX = "teacher-portal-session:";
 
@@ -87,13 +88,24 @@ const UploadGate = () => {
     if (!stored?.sessionToken) return;
     setSession(stored);
     setSectionId(stored.sectionId || stored.sections?.[0]?.id || "");
-    apiGet(`/api/upload-gate/${token}/target`, {
+    const path =
+      stored.role === "admin"
+        ? `/api/upload-gate/${token}/admin/inventory`
+        : `/api/upload-gate/${token}/target`;
+    apiGet(path, {
       Authorization: `Bearer ${stored.sessionToken}`,
     })
       .then((data) => {
-        const next = { ...stored, ...data, sessionToken: stored.sessionToken };
+        const next = {
+          ...stored,
+          ...data,
+          role: stored.role || data.role || "teacher",
+          sessionToken: stored.sessionToken,
+        };
         setSession(next);
-        setSectionId(data.sectionId || data.sections?.[0]?.id || "");
+        if (next.role !== "admin") {
+          setSectionId(data.sectionId || data.sections?.[0]?.id || "");
+        }
         saveSession(token, next);
       })
       .catch(() => {
@@ -103,12 +115,15 @@ const UploadGate = () => {
   }, [token]);
 
   const onPinChange = (index, value) => {
-    const digit = value.replace(/\D/g, "").slice(-1);
+    const char = value
+      .replace(/[^A-Za-z0-9]/g, "")
+      .slice(-1)
+      .toUpperCase();
     const next = [...pin];
-    next[index] = digit;
+    next[index] = char;
     setPin(next);
     setUnlockError("");
-    if (digit && index < 5) pinRefs.current[index + 1]?.focus();
+    if (char && index < 5) pinRefs.current[index + 1]?.focus();
   };
 
   const onPinKeyDown = (index, event) => {
@@ -121,7 +136,8 @@ const UploadGate = () => {
   const onPinPaste = (event) => {
     const text = event.clipboardData
       .getData("text")
-      .replace(/\D/g, "")
+      .replace(/[^A-Za-z0-9]/g, "")
+      .toUpperCase()
       .slice(0, 6);
     if (text.length < 2) return;
     event.preventDefault();
@@ -133,7 +149,7 @@ const UploadGate = () => {
   const unlock = async () => {
     const code = pin.join("");
     if (code.length !== 6) {
-      setUnlockError("Enter the full 6-digit PIN");
+      setUnlockError("Enter the full 6-character PIN");
       return;
     }
     setUnlocking(true);
@@ -143,6 +159,7 @@ const UploadGate = () => {
         pin: code,
       });
       const next = {
+        role: data.role || "teacher",
         sessionToken: data.sessionToken,
         batchLabel: data.batchLabel,
         courseName: data.courseName,
@@ -355,6 +372,13 @@ const UploadGate = () => {
     (item) => item.phase === "queued" || item.phase === "failed",
   ).length;
 
+  const lockSession = () => {
+    clearSession(token);
+    setSession(null);
+    setQueue([]);
+    setPin(["", "", "", "", "", ""]);
+  };
+
   return (
     <div className="portal-page">
       <div className="portal-glow" aria-hidden="true" />
@@ -366,7 +390,8 @@ const UploadGate = () => {
               {meta?.batchLabel || "Teacher upload"}
             </h1>
             <p className="portal-sub">
-              Enter the 6-digit PIN to open the upload window.
+              Enter the teacher PIN to upload, or the admin PIN to view all
+              uploads and data size.
             </p>
             {metaError ? (
               <p className="portal-error" role="alert">
@@ -382,11 +407,12 @@ const UploadGate = () => {
                         pinRefs.current[index] = el;
                       }}
                       className="portal-pin-cell"
-                      inputMode="numeric"
+                      inputMode="text"
+                      autoCapitalize="characters"
                       autoComplete="one-time-code"
                       maxLength={1}
                       value={digit}
-                      aria-label={`PIN digit ${index + 1}`}
+                      aria-label={`PIN character ${index + 1}`}
                       onChange={(event) =>
                         onPinChange(index, event.target.value)
                       }
@@ -402,14 +428,23 @@ const UploadGate = () => {
                 <button
                   type="button"
                   className="portal-btn"
-                  disabled={unlocking || meta?.usable === false}
+                  disabled={
+                    unlocking || meta?.isActive === false || meta?.expired
+                  }
                   onClick={unlock}
                 >
-                  {unlocking ? "Checking…" : "Open upload window"}
+                  {unlocking ? "Checking…" : "Unlock"}
                 </button>
               </>
             )}
           </div>
+        ) : session.role === "admin" ? (
+          <AdminInventory
+            token={token}
+            session={session}
+            authHeaders={authHeaders}
+            onLock={lockSession}
+          />
         ) : (
           <div className="portal-card portal-card--wide">
             <header className="portal-head">
@@ -423,15 +458,7 @@ const UploadGate = () => {
                   upload. Files go straight to cloud storage.
                 </p>
               </div>
-              <button
-                type="button"
-                className="portal-lock"
-                onClick={() => {
-                  clearSession(token);
-                  setSession(null);
-                  setQueue([]);
-                }}
-              >
+              <button type="button" className="portal-lock" onClick={lockSession}>
                 Lock
               </button>
             </header>

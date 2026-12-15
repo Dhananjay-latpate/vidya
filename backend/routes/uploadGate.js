@@ -3,8 +3,12 @@ import {
   getUploadGateMeta,
   unlockUploadGate,
   getUploadGateTarget,
+  getUploadGateAdminInventory,
 } from "../controllers/uploadLinkController.js";
-import { requireUploadLinkSession } from "../middleware/uploadLinkSession.js";
+import {
+  requireUploadAdminSession,
+  requireUploadLinkSession,
+} from "../middleware/uploadLinkSession.js";
 import {
   initGateDirectUpload,
   completeGateDirectUpload,
@@ -18,7 +22,14 @@ const router = Router();
 router.get("/:token", getUploadGateMeta);
 router.post("/:token/unlock", unlockUploadGate);
 
-/** After PIN unlock — Bearer upload session JWT. */
+/** After admin PIN unlock — inventory of uploads + cloud sizes. */
+router.get(
+  "/:token/admin/inventory",
+  requireUploadAdminSession,
+  getUploadGateAdminInventory,
+);
+
+/** After teacher PIN unlock — Bearer upload session JWT. */
 router.get(
   "/:token/target",
   requireUploadLinkSession,
