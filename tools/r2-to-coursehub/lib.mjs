@@ -278,3 +278,14 @@ export const runPool = async (items, concurrency, worker) => {
   await Promise.all(lanes);
   return results;
 };
+
+/** R2 key for a lesson whose video was uploaded to Firebase Storage from the app. */
+export const r2KeyForLesson = (lessonId, storagePath) => {
+  const ext = String(storagePath).match(/\.([a-z0-9]+)$/i);
+  return `lectures/fb_${lessonId}/master.${ext ? ext[1].toLowerCase() : "mp4"}`;
+};
+
+export const isFirebaseVideoUrl = (url) => /^https:\/\/firebasestorage\.googleapis\.com\//.test(String(url ?? ""));
+
+/** Public r2.dev URL for an object key (each path segment encoded). */
+export const publicR2Url = (base, key) => `${base.replace(/\/$/, "")}/${key.split("/").map(encodeURIComponent).join("/")}`;

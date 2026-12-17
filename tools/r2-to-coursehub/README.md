@@ -79,3 +79,22 @@ COURSE_ID=eklavya_mpsc_group_c ORDER_OFFSET=100 FREE_PREVIEW=true npm run all
 
 Add `LIMITS=History=10,Economic=10` to publish in smaller steps. The first 6 lessons (`hist_l01`-`03`,
 `eco_l01`-`03`) are already in the live course with order 101-103 and 128-130.
+
+## Moving app-uploaded videos from Firebase Storage to R2 (`firebase-to-r2.mjs`)
+
+Lessons uploaded through the app's own Studio screen stream from Firebase Storage, which charges per
+download. This script moves one section at a time to R2 and points the lessons at the public R2 URL:
+
+```bash
+SECTION="Current Affairs" R2_PUBLIC_BASE=https://pub-xxxx.r2.dev \
+SIGNER_URL=https://<signer>.up.railway.app SIGNER_SECRET=... \
+COURSE_ID=eklavya_mpsc_group_c npm run fb-plan   # list lessons still on Firebase
+...same variables... npm run fb-run              # copy, verify, switch
+```
+
+- `signer.railway.ts` is a temporary Railway Function that creates 24-hour upload links (R2 keys
+  `lectures/fb_<lessonId>/master.<ext>` only). Delete it afterwards.
+- Each file is checked against the MD5 Firebase stores (the R2 ETag of a single PUT is its MD5), the
+  size, and a range request; only then is `videoUrl` switched (with an exists precondition).
+- The Firebase file is never deleted. Every old link is written to a rollback JSON first.
+- Needs the same Google credentials as `publish.mjs` and `FIRESTORE_DATABASE_ID`.

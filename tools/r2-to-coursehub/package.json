@@ -10,7 +10,9 @@
     "firestore": "node publish.mjs firestore",
     "verify": "node publish.mjs verify",
     "all": "node publish.mjs all",
-    "test": "node --test"
+    "test": "node --test",
+    "fb-plan": "node firebase-to-r2.mjs plan",
+    "fb-run": "node firebase-to-r2.mjs run"
   },
   "dependencies": {
     "@google-cloud/storage": "^7.14.0",
