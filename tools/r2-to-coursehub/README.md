@@ -113,3 +113,12 @@ Lessons that exist only on Google Drive (no `storagePath`) cannot be moved this 
 downloads with a per-file quota ("Too many users have viewed or downloaded this file recently",
 up to 24 hours), so those need either a retry after the quota resets, an owner-side copy
 (File > Make a copy, then download the copy), or a re-upload through the teacher portal.
+
+## Warning: do not serve students from `r2.dev`
+
+On 2026-12-17 lessons switched to the public `pub-xxxx.r2.dev` address played fine from servers (every
+request answered in about 0.3 s, 40 parallel range requests all succeeded) but the app showed "Unable
+to load lecture stream" on a phone on a mobile network. `r2.dev` is a shared test address that some
+networks or ISPs block, so it must not be used for students. All lessons were switched back to their
+Firebase links (`r2-urls-before-fallback-2026-12-17.json` keeps the R2 URLs). Use a custom domain on
+Cloudflare for R2 instead and re-run the switch only after testing on the same networks students use.
