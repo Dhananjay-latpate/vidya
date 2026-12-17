@@ -17,6 +17,7 @@ import { OAuth2Client } from "google-auth-library";
 import {
   decodeFields,
   encodeFields,
+  isDriveVideoUrl,
   isFirebaseVideoUrl,
   publicR2Url,
   r2KeyForLesson,
@@ -27,6 +28,7 @@ import {
 const env = (name, fallback = "") => String(process.env[name] ?? "").trim() || fallback;
 const mode = process.argv[2] || "plan";
 const section = env("SECTION");
+const includeDriveLinked = env("INCLUDE_DRIVE_LINKED") === "true";
 const courseId = env("COURSE_ID", "eklavya_mpsc_group_c");
 const projectId = env("FIREBASE_PROJECT_ID");
 const databaseId = env("FIRESTORE_DATABASE_ID", "(default)");
@@ -64,7 +66,12 @@ const loadLessons = async () => {
   const list = await firestore("GET", `/courses/${courseId}/lessons?pageSize=500`);
   return (list?.documents || [])
     .map((d) => ({ id: d.name.split("/").pop(), ...decodeFields(d.fields) }))
-    .filter((l) => l.sectionName === section && isFirebaseVideoUrl(l.videoUrl) && l.storagePath)
+    .filter(
+      (l) =>
+        (section === "*" || l.sectionName === section) &&
+        l.storagePath &&
+        (isFirebaseVideoUrl(l.videoUrl) || (includeDriveLinked && isDriveVideoUrl(l.videoUrl))),
+    )
     .sort((a, b) => a.orderIndex - b.orderIndex);
 };
 
@@ -81,12 +88,15 @@ const signUploads = async (items) => {
 
 const md5HexFromGcs = (b64) => Buffer.from(b64, "base64").toString("hex");
 
-const copyOne = async (lesson, uploadUrl) => {
+const copyOne = async (lesson, uploadUrl, uploadType) => {
   const key = r2KeyForLesson(lesson.id, lesson.storagePath);
   const publicUrl = publicR2Url(r2Public, key);
   const file = bucket.file(lesson.storagePath);
   const [meta] = await file.getMetadata();
   const size = Number(meta.size);
+  if (lesson.fileSizeBytes && size !== lesson.fileSizeBytes) {
+    throw new Error(`Firebase copy size ${size} differs from the lesson's recorded size ${lesson.fileSizeBytes}`);
+  }
   if (!meta.md5Hash) throw new Error("Firebase object has no md5Hash to verify against");
   const wantEtag = md5HexFromGcs(meta.md5Hash);
 
@@ -102,7 +112,7 @@ const copyOne = async (lesson, uploadUrl) => {
         const body = Readable.toWeb(file.createReadStream({ validation: "crc32c" }));
         const put = await fetch(uploadUrl, {
           method: "PUT",
-          headers: { "Content-Type": meta.contentType || "video/mp4", "Content-Length": String(size) },
+          headers: { "Content-Type": uploadType, "Content-Length": String(size) },
           body,
           duplex: "half",
         });
@@ -126,13 +136,13 @@ const copyOne = async (lesson, uploadUrl) => {
 
 const main = async () => {
   const lessons = await loadLessons();
-  console.log(`${section}: ${lessons.length} lesson(s) still streaming from Firebase`);
+  console.log(`${section}: ${lessons.length} lesson(s) to move${includeDriveLinked ? " (Firebase- or Drive-linked, with a Firebase copy)" : " (still streaming from Firebase)"}`);
   for (const l of lessons) console.log(`  ${l.id}  #${l.orderIndex}  ${l.durationMinutes} min  ${Math.round(l.fileSizeBytes / 1e6)} MB  ${l.title}`);
   if (mode === "plan" || !lessons.length) return;
 
   const items = lessons.map((l) => ({
     key: r2KeyForLesson(l.id, l.storagePath),
-    contentType: "video/mp4",
+    contentType: /\.mkv$/i.test(l.storagePath) ? "video/x-matroska" : "video/mp4",
   }));
   const urls = await signUploads(items);
 
@@ -141,7 +151,7 @@ const main = async () => {
   await runPool(lessons, concurrency, async (lesson, index) => {
     const started = Date.now();
     try {
-      const r = await copyOne(lesson, urls[items[index].key]);
+      const r = await copyOne(lesson, urls[items[index].key], items[index].contentType);
       results.push({ id: lesson.id, title: lesson.title, oldVideoUrl: lesson.videoUrl, newVideoUrl: r.publicUrl });
       console.log(`[${index + 1}/${lessons.length}] ${r.copied ? "copied" : "already in R2"} + verified ${lesson.id} (${Math.round((Date.now() - started) / 1000)}s)`);
     } catch (error) {

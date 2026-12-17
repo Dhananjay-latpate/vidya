@@ -289,3 +289,7 @@ export const isFirebaseVideoUrl = (url) => /^https:\/\/firebasestorage\.googleap
 
 /** Public r2.dev URL for an object key (each path segment encoded). */
 export const publicR2Url = (base, key) => `${base.replace(/\/$/, "")}/${key.split("/").map(encodeURIComponent).join("/")}`;
+
+export const isDriveVideoUrl = (url) => /^https:\/\/drive\.google\.com\//.test(String(url ?? ""));
+
+export const driveFileId = (url) => (String(url ?? "").match(/\/d\/([A-Za-z0-9_\-]+)/) || [])[1] || null;

@@ -98,3 +98,18 @@ COURSE_ID=eklavya_mpsc_group_c npm run fb-plan   # list lessons still on Firebas
   size, and a range request; only then is `videoUrl` switched (with an exists precondition).
 - The Firebase file is never deleted. Every old link is written to a rollback JSON first.
 - Needs the same Google credentials as `publish.mjs` and `FIRESTORE_DATABASE_ID`.
+
+### Lessons whose link was switched to Google Drive but still have a Firebase copy
+
+Some lessons were uploaded through the app (so `storagePath` points at a Firebase object) and later
+re-linked to a Google Drive URL. Run the same script with `INCLUDE_DRIVE_LINKED=true`; it copies the
+Firebase copy (checking it against the lesson's recorded `fileSizeBytes`) and switches `videoUrl` to R2:
+
+```bash
+INCLUDE_DRIVE_LINKED=true SECTION=Maths ... npm run fb-run     # or SECTION="*" for every section
+```
+
+Lessons that exist only on Google Drive (no `storagePath`) cannot be moved this way. Drive blocks heavy
+downloads with a per-file quota ("Too many users have viewed or downloaded this file recently",
+up to 24 hours), so those need either a retry after the quota resets, an owner-side copy
+(File > Make a copy, then download the copy), or a re-upload through the teacher portal.
