@@ -5,6 +5,7 @@
  *   node archive.mjs plan            Build + print the manifest. Needs R2 + DATABASE_URL only.
  *   node archive.mjs run             Copy files (resumable, idempotent). Needs Firebase creds.
  *   node archive.mjs verify          Re-check size + stored r2Key for every manifest item.
+ *   node archive.mjs catalog         Write the Firestore catalog for files that verified OK.
  *
  * Streams R2 -> Firebase with no local disk. Never deletes anything from R2.
  */
@@ -12,9 +13,10 @@ import fs from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { GetObjectCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
+import { Firestore } from "@google-cloud/firestore";
 import { Storage } from "@google-cloud/storage";
 import pg from "pg";
-import { buildManifest, runPool, withRetry } from "./lib.mjs";
+import { buildManifest, runPool, slugify, withRetry } from "./lib.mjs";
 
 const env = (...names) => {
   for (const name of names) {
@@ -80,8 +82,7 @@ const loadCatalog = async () => {
   }
 };
 
-const firebaseBucket = () => {
-  const bucketName = env("FIREBASE_STORAGE_BUCKET");
+const firebaseCredentials = () => {
   const json = env("FIREBASE_SERVICE_ACCOUNT_JSON");
   const credentials = json
     ? JSON.parse(json.startsWith("{") ? json : Buffer.from(json, "base64").toString("utf8"))
@@ -89,16 +90,21 @@ const firebaseBucket = () => {
         client_email: env("FIREBASE_CLIENT_EMAIL"),
         private_key: env("FIREBASE_PRIVATE_KEY").replace(/\\n/g, "\n"),
       };
-  if (!bucketName || !credentials.client_email || !credentials.private_key) {
+  if (!credentials.client_email || !credentials.private_key) {
     throw new Error(
-      "Firebase credentials missing (FIREBASE_STORAGE_BUCKET + FIREBASE_SERVICE_ACCOUNT_JSON, or FIREBASE_CLIENT_EMAIL/FIREBASE_PRIVATE_KEY)",
+      "Firebase credentials missing (FIREBASE_SERVICE_ACCOUNT_JSON, or FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY)",
     );
   }
-  const storage = new Storage({
-    projectId: env("FIREBASE_PROJECT_ID") || credentials.project_id,
+  return {
     credentials,
-  });
-  return storage.bucket(bucketName);
+    projectId: env("FIREBASE_PROJECT_ID") || credentials.project_id,
+  };
+};
+
+const firebaseBucket = () => {
+  const bucketName = env("FIREBASE_STORAGE_BUCKET");
+  if (!bucketName) throw new Error("FIREBASE_STORAGE_BUCKET missing");
+  return new Storage(firebaseCredentials()).bucket(bucketName);
 };
 
 const gb = (bytes) => `${(bytes / 1e9).toFixed(2)} GB`;
@@ -143,6 +149,7 @@ const main = async () => {
   const summary = {
     files: manifest.items.length,
     total: gb(manifest.totalBytes),
+    subjects: manifest.subjects,
     supersededDuplicatesSkipped: manifest.superseded.length,
     unreferencedMastersSkipped: manifest.unreferenced.length,
   };
@@ -152,6 +159,10 @@ const main = async () => {
   if (mode === "plan") return;
 
   const bucket = firebaseBucket();
+  if (mode === "catalog") {
+    await writeCatalog(bucket, manifest);
+    return;
+  }
   const stats = { copied: 0, skipped: 0, verified: 0, failed: 0, bytes: 0 };
   const failures = [];
   await runPool(manifest.items, concurrency, async (item, index) => {
@@ -171,6 +182,73 @@ const main = async () => {
   });
   console.log(JSON.stringify({ mode, ...stats, bytes: gb(stats.bytes), failures }, null, 2));
   if (stats.failed) process.exitCode = 1;
+};
+
+const writeCatalog = async (bucket, manifest) => {
+  const db = new Firestore(firebaseCredentials());
+  const root = env("ARCHIVE_FIRESTORE_ROOT") || "subjects";
+  const written = { subjects: 0, lectures: 0 };
+  const skipped = [];
+
+  const verified = [];
+  await runPool(manifest.items, concurrency, async (item) => {
+    try {
+      await verifyOne(bucket, item);
+      verified.push(item);
+    } catch (error) {
+      skipped.push({ destination: item.destination, error: error.message });
+    }
+  });
+
+  const subjects = new Map();
+  for (const item of verified) {
+    if (!subjects.has(item.subject)) subjects.set(item.subject, []);
+    subjects.get(item.subject).push(item);
+  }
+
+  for (const [subject, items] of subjects) {
+    const subjectRef = db.collection(root).doc(slugify(subject));
+    await subjectRef.set(
+      {
+        name: subject,
+        lectureCount: items.length,
+        totalBytes: items.reduce((sum, item) => sum + item.bytes, 0),
+        updatedAt: Firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
+    written.subjects += 1;
+
+    for (let i = 0; i < items.length; i += 400) {
+      const batch = db.batch();
+      for (const item of items.slice(i, i + 400)) {
+        batch.set(
+          subjectRef.collection("lectures").doc(item.lectureId),
+          {
+            title: item.title,
+            subject: item.subject,
+            order: item.order,
+            topicNumber: item.topicNumber,
+            storageBucket: bucket.name,
+            storagePath: item.destination,
+            fileName: item.destination.split("/").pop(),
+            originalFileName: item.originalName,
+            contentType: item.contentType,
+            sizeBytes: item.bytes,
+            r2Key: item.r2Key,
+            sourceStatus: item.sourceStatus,
+            uploadedAt: item.uploadedAt ? new Date(item.uploadedAt) : null,
+            archivedAt: Firestore.FieldValue.serverTimestamp(),
+          },
+          { merge: true },
+        );
+        written.lectures += 1;
+      }
+      await batch.commit();
+    }
+  }
+  console.log(JSON.stringify({ mode: "catalog", root, ...written, notWritten: skipped }, null, 2));
+  if (skipped.length) process.exitCode = 1;
 };
 
 const verifyOne = async (bucket, item) => {
