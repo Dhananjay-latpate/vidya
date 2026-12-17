@@ -1,0 +1,66 @@
+# R2 -> CourseHub (Firebase) publisher
+
+One-off tool that publishes teacher-uploaded lectures from Cloudflare R2 into a CourseHub course in
+Firebase: videos go to Firebase Storage, lessons and the course go to Firestore, using the same field
+names, ids and Storage paths as the CourseHub app so the app plays them without code changes.
+Nothing is deleted from R2 or Firebase.
+
+## What gets published
+
+Newest upload per lecture title whose `master.*` exists in R2. Skipped: earlier retries of the same
+title, the same video re-uploaded under another title (same subject and identical byte size), the
+`Progress Demo` test upload, and masters with no catalog row. Titles that fit neither subject
+(for example `demo`) are listed as `unsorted` and not published.
+
+| Section | Rule | `orderIndex` |
+|---|---|---|
+| `History` | Title starts with a number and `)` (ASCII or Devanagari digits) | the topic number |
+| `Economic` | Un-numbered titles with `अर्थ`, `विकास`, `उत्पन्न` or `Part_NN` | continues after History, in upload order |
+
+Lesson ids are `hist_lNN` / `eco_lNN` and never depend on `LIMITS`, so publishing 3 lectures now and
+the rest later gives the same ids, paths and order. A missing closing bracket in a title is added.
+
+## What it writes
+
+- Storage: `lectures/{courseId}/{instructorId}/{lessonId}_{timestamp}.mp4` with a download token, so
+  the lesson's `videoUrl` plays like the app's own uploads.
+- Firestore `courses/{courseId}/lessons/{lessonId}`: courseId, courseStatus, instructorId,
+  sectionName, orderIndex, title, summary, videoUrl, sourceType, storagePath, fileName,
+  fileSizeBytes, durationMinutes (measured with ffprobe), freePreview (false), createdAt, updatedAt.
+- Firestore `courses/{courseId}`: created as a `draft` (invisible to students; the app's rules only
+  show published courses to non-staff) and updated afterwards with lessonCount, totalDurationMinutes
+  and sections.
+
+## Steps
+
+1. Create `source.json` with `exporter.railway.ts` (a temporary Railway Function). It holds signed R2
+   links, so keep it private and delete the function afterwards.
+2. Set the environment below, then run:
+
+```bash
+npm install
+npm run plan       # select lessons, probe durations, write plan.json (no writes to Firebase)
+npm run upload     # stream videos into Storage; resumable, skips files already uploaded
+npm run firestore  # write lesson docs + course doc for files that are in Storage
+npm run verify     # Storage object, token, Firestore doc, and a range request to the video URL
+npm run all        # all of the above
+npm test
+```
+
+## Environment
+
+| Variable | Purpose |
+|---|---|
+| `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET` | Target project and bucket |
+| `FIRESTORE_DATABASE_ID` | Database id if not `(default)` |
+| `INSTRUCTOR_ID` | Firebase uid that owns the lessons (the course's instructor) |
+| `COURSE_ID` | default `history_economics_teacher_batch` |
+| `COURSE_STATUS` | `draft` (default) or `published` |
+| `LIMITS` | e.g. `History=3,Economic=3` to publish only the first N per section |
+| `CONCURRENCY` | parallel uploads, default 2 |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | service account JSON (raw or base64), or instead: |
+| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` | a signed-in user's OAuth credentials |
+| `COURSE_TITLE`, `COURSE_SUBTITLE`, `COURSE_DESCRIPTION`, `SUBJECT_ID`, `SUBJECT_NAME`, `INSTRUCTOR_NAME`, `THUMBNAIL_KEY` | course document values |
+
+Integrity: each upload is crc32c-validated by the Google client while streaming and the final size is
+compared with the R2 size.

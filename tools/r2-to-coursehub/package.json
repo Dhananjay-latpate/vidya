@@ -1,0 +1,22 @@
+{
+  "name": "vidya-r2-to-coursehub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Publish teacher-uploaded lectures from Cloudflare R2 into a CourseHub (Firebase) course",
+  "scripts": {
+    "plan": "node publish.mjs plan",
+    "upload": "node publish.mjs upload",
+    "firestore": "node publish.mjs firestore",
+    "verify": "node publish.mjs verify",
+    "all": "node publish.mjs all",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@google-cloud/storage": "^7.14.0",
+    "google-auth-library": "^9.15.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
