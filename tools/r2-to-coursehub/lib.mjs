@@ -147,7 +147,7 @@ export const selectLectures = (rows, sizes, { exclude = DEFAULT_EXCLUDE, overrid
  */
 export const buildLessons = (
   source,
-  { courseId, instructorId, bucket, limits = {}, exclude, overrides } = {},
+  { courseId, instructorId, bucket, limits = {}, orderOffset = 0, exclude, overrides } = {},
 ) => {
   const sizes = new Map(source.objects.map((o) => [o.key, o.size]));
   const urls = new Map(source.objects.map((o) => [o.key, o.url]));
@@ -162,7 +162,8 @@ export const buildLessons = (
       const position = topic ?? index + 1;
       const label = String(position).padStart(2, "0");
       const lessonId = `${LESSON_PREFIX[subject]}_l${label}`;
-      const orderIndex = subject === "History" ? position : historyCount + index + 1;
+      const orderIndex =
+        orderOffset + (subject === "History" ? position : historyCount + index + 1);
       const ext = extensionOf(row.objectKey);
       const ts = Date.parse(row.createdAt) || 0;
       const storagePath = `lectures/${courseId}/${instructorId}/${lessonId}_${ts}${ext}`;

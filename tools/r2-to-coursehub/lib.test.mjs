@@ -85,6 +85,11 @@ test("builds CourseHub lessons: ids, order, paths and playable URL", () => {
   assert.equal(plan.items[3].title, "मानव विकास (Part_01)");
 });
 
+test("orderOffset continues numbering after the lessons already in a course", () => {
+  const plan = buildLessons(sourceFor(catalog()), { ...base, orderOffset: 100 });
+  assert.deepEqual(plan.items.map((i) => i.orderIndex), [101, 102, 103, 104, 105]);
+});
+
 test("excludes test uploads and reports Unsorted lectures instead of publishing them", () => {
   const plan = buildLessons(sourceFor(catalog()), base);
   assert.deepEqual(plan.unsorted.map((u) => u.title), ["demo"]);

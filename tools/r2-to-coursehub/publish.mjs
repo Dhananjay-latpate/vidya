@@ -42,6 +42,8 @@ const instructorId = env("INSTRUCTOR_ID");
 const courseStatus = env("COURSE_STATUS", "draft");
 const concurrency = Number(env("CONCURRENCY", "2"));
 const limits = parseLimits(env("LIMITS"));
+const orderOffset = Number(env("ORDER_OFFSET", "0"));
+const freePreview = env("FREE_PREVIEW", "false") === "true";
 const sourcePath = env("SOURCE_FILE", "source.json");
 const planPath = env("PLAN_FILE", "plan.json");
 
@@ -100,7 +102,7 @@ const loadPlan = () => JSON.parse(fs.readFileSync(planPath, "utf8"));
 
 const plan = async () => {
   const source = JSON.parse(fs.readFileSync(sourcePath, "utf8"));
-  const result = buildLessons(source, { courseId, instructorId, bucket: bucketName, limits });
+  const result = buildLessons(source, { courseId, instructorId, bucket: bucketName, limits, orderOffset });
   const cache = fs.existsSync("durations.json") ? JSON.parse(fs.readFileSync("durations.json", "utf8")) : {};
   await runPool(result.items, concurrency, async (item) => {
     if (!cache[item.r2Key]) {
@@ -208,6 +210,8 @@ const firestoreStep = async () => {
   const now = new Date();
   const written = [];
   const skipped = [];
+  const course = await firestore("GET", `/courses/${courseId}`);
+  const lessonStatus = course ? decodeFields(course.fields).status : courseStatus;
 
   for (const item of items) {
     const problem = await storageOk(item);
@@ -220,7 +224,7 @@ const firestoreStep = async () => {
     const createdAt = existing ? new Date(decodeFields(existing.fields).createdAt) : now;
     const fields = {
       courseId,
-      courseStatus,
+      courseStatus: lessonStatus,
       instructorId,
       sectionName: item.sectionName,
       orderIndex: item.orderIndex,
@@ -232,7 +236,7 @@ const firestoreStep = async () => {
       fileName: item.fileName,
       fileSizeBytes: item.bytes,
       durationMinutes: item.durationMinutes,
-      freePreview: false,
+      freePreview,
       createdAt,
       updatedAt: now,
     };
@@ -252,7 +256,6 @@ const firestoreStep = async () => {
     updatedAt: now,
   };
 
-  const course = await firestore("GET", `/courses/${courseId}`);
   if (!course) {
     const fields = {
       title: env("COURSE_TITLE", "History & Economics – Teacher Lecture Batch"),
@@ -287,7 +290,7 @@ const firestoreStep = async () => {
       ],
     });
   }
-  console.log(JSON.stringify({ mode: "firestore", course: courseId, status: courseStatus, written, notWritten: skipped, ...stats }, null, 2));
+  console.log(JSON.stringify({ mode: "firestore", course: courseId, status: lessonStatus, written, notWritten: skipped, ...stats }, null, 2));
   if (skipped.length) process.exitCode = 1;
 };
 

@@ -27,9 +27,10 @@ the rest later gives the same ids, paths and order. A missing closing bracket in
 - Firestore `courses/{courseId}/lessons/{lessonId}`: courseId, courseStatus, instructorId,
   sectionName, orderIndex, title, summary, videoUrl, sourceType, storagePath, fileName,
   fileSizeBytes, durationMinutes (measured with ffprobe), freePreview (false), createdAt, updatedAt.
-- Firestore `courses/{courseId}`: created as a `draft` (invisible to students; the app's rules only
-  show published courses to non-staff) and updated afterwards with lessonCount, totalDurationMinutes
-  and sections.
+- Firestore `courses/{courseId}`: if the course already exists, only `lessonCount`,
+  `totalDurationMinutes` and `updatedAt` are updated, and new lessons copy the course's status. If it
+  does not exist it is created as a `draft` (invisible to students; the app's rules only show
+  published courses to non-staff).
 
 ## Steps
 
@@ -54,8 +55,10 @@ npm test
 | `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET` | Target project and bucket |
 | `FIRESTORE_DATABASE_ID` | Database id if not `(default)` |
 | `INSTRUCTOR_ID` | Firebase uid that owns the lessons (the course's instructor) |
-| `COURSE_ID` | default `history_economics_teacher_batch` |
-| `COURSE_STATUS` | `draft` (default) or `published` |
+| `COURSE_ID` | default `history_economics_teacher_batch`; the live CourseHub course is `eklavya_mpsc_group_c` |
+| `COURSE_STATUS` | status for a newly created course: `draft` (default) or `published` |
+| `ORDER_OFFSET` | added to every `orderIndex`; use `100` for the live course, whose 100 existing lessons use 1-100 |
+| `FREE_PREVIEW` | `true` to match the live course (all its lessons are free previews); default `false` |
 | `LIMITS` | e.g. `History=3,Economic=3` to publish only the first N per section |
 | `CONCURRENCY` | parallel uploads, default 2 |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | service account JSON (raw or base64), or instead: |
@@ -64,3 +67,15 @@ npm test
 
 Integrity: each upload is crc32c-validated by the Google client while streaming and the final size is
 compared with the R2 size.
+
+## Adding the rest of the lectures to the live course
+
+Export a fresh `source.json`, then publish everything not yet in the course (existing lesson ids are
+overwritten with identical content, so re-running is safe):
+
+```bash
+COURSE_ID=eklavya_mpsc_group_c ORDER_OFFSET=100 FREE_PREVIEW=true npm run all
+```
+
+Add `LIMITS=History=10,Economic=10` to publish in smaller steps. The first 6 lessons (`hist_l01`-`03`,
+`eco_l01`-`03`) are already in the live course with order 101-103 and 128-130.
