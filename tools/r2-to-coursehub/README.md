@@ -122,3 +122,19 @@ to load lecture stream" on a phone on a mobile network. `r2.dev` is a shared tes
 networks or ISPs block, so it must not be used for students. All lessons were switched back to their
 Firebase links (`r2-urls-before-fallback-2026-12-17.json` keeps the R2 URLs). Use a custom domain on
 Cloudflare for R2 instead and re-run the switch only after testing on the same networks students use.
+
+## Keeping every lecture in both stores, and choosing where students stream from
+
+- `reconcile.mjs` (read-only): for every published lesson, is the video in Firebase Storage AND R2 with the
+  same size? Prints gaps and where students currently stream from. Needs `R2_PUBLIC_BASE`.
+- `firebase-to-r2.mjs` with `LINK=false`: copies a section's Firebase videos into R2 and verifies them
+  (size, MD5, range request) without touching any lesson link.
+- `set-source.mjs status|plan|apply --to r2|firebase [--section X] [--ids a,b] [--limit N]`: switch the
+  `videoUrl` of lessons between R2 and Firebase. The target link is verified first, a rollback file is
+  written, and only `videoUrl`/`updatedAt` change. Switching to R2 is refused while `R2_PUBLIC_BASE` is
+  the shared `*.r2.dev` address (set `ALLOW_R2_DEV=true` for a deliberate test). Switching back to
+  Firebase is always allowed, so R2 can be the default and Firebase the instant fallback.
+
+Note: while a course is open in the Studio screen of the app, the app re-publishes lessons marked as
+draft inside a published course and recounts the course. Do not use hidden lessons in the live course
+for tests; use a separate draft course, and delete it afterwards.

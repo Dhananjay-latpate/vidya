@@ -29,6 +29,8 @@ const env = (name, fallback = "") => String(process.env[name] ?? "").trim() || f
 const mode = process.argv[2] || "plan";
 const section = env("SECTION");
 const includeDriveLinked = env("INCLUDE_DRIVE_LINKED") === "true";
+// LINK=false copies and verifies only; lesson links are left untouched.
+const link = env("LINK", "true") !== "false";
 const courseId = env("COURSE_ID", "eklavya_mpsc_group_c");
 const projectId = env("FIREBASE_PROJECT_ID");
 const databaseId = env("FIRESTORE_DATABASE_ID", "(default)");
@@ -159,6 +161,12 @@ const main = async () => {
       console.error(`[${index + 1}/${lessons.length}] FAILED ${lesson.id}: ${error.message}`);
     }
   });
+
+  if (!link) {
+    console.log(JSON.stringify({ section, mode: "copy-only (links unchanged)", copiedAndVerified: results.length, failed: failures }, null, 2));
+    if (failures.length) process.exitCode = 1;
+    return;
+  }
 
   fs.writeFileSync(rollbackFile, JSON.stringify(results, null, 1));
   console.log(`rollback file: ${rollbackFile} (${results.length} lessons)`);

@@ -293,3 +293,6 @@ export const publicR2Url = (base, key) => `${base.replace(/\/$/, "")}/${key.spli
 export const isDriveVideoUrl = (url) => /^https:\/\/drive\.google\.com\//.test(String(url ?? ""));
 
 export const driveFileId = (url) => (String(url ?? "").match(/\/d\/([A-Za-z0-9_\-]+)/) || [])[1] || null;
+
+/** True for Cloudflare's shared, rate-limited public test address (pub-xxxx.r2.dev). */
+export const isR2DevBase = (base) => /^https?:\/\/[^/]*\.r2\.dev(\/|$)/i.test(String(base ?? ""));

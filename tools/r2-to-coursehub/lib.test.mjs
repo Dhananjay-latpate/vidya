@@ -7,6 +7,7 @@ import {
   decodeFields,
   downloadToken,
   durationMinutes,
+  isR2DevBase,
   encodeFields,
   parseLimits,
   parseTopicNumber,
@@ -196,4 +197,11 @@ test("runPool respects the concurrency limit", async () => {
     active -= 1;
   });
   assert.equal(peak, 2);
+});
+
+test("recognises the shared r2.dev test address so it is never used for students", () => {
+  assert.equal(isR2DevBase("https://pub-6cb3c6615db745488af6bf52c35f9dd0.r2.dev"), true);
+  assert.equal(isR2DevBase("https://pub-6cb3c6615db745488af6bf52c35f9dd0.r2.dev/lectures/x"), true);
+  assert.equal(isR2DevBase("https://videos.example.org"), false);
+  assert.equal(isR2DevBase(""), false);
 });
