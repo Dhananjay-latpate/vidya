@@ -248,15 +248,14 @@ const firestoreStep = async () => {
 
   const lessons = await firestore("GET", `/courses/${courseId}/lessons?pageSize=500`);
   const docs = (lessons?.documents || []).map((doc) => decodeFields(doc.fields));
-  const sections = [...new Set(docs.sort((a, b) => a.orderIndex - b.orderIndex).map((d) => d.sectionName))];
   const stats = {
     lessonCount: docs.length,
     totalDurationMinutes: docs.reduce((sum, d) => sum + (d.durationMinutes || 0), 0),
-    sections,
     updatedAt: now,
   };
 
   if (!course) {
+    const sections = [...new Set(docs.sort((a, b) => a.orderIndex - b.orderIndex).map((d) => d.sectionName))];
     const fields = {
       title: env("COURSE_TITLE", "History & Economics – Teacher Lecture Batch"),
       subtitle: env("COURSE_SUBTITLE", "Teacher-uploaded History and Economics lectures"),
@@ -275,6 +274,7 @@ const firestoreStep = async () => {
       maxCapacity: 5000,
       featured: false,
       createdAt: now,
+      sections,
       ...stats,
     };
     await firestore("POST", ":commit", {

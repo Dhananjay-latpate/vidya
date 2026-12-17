@@ -28,7 +28,7 @@ the rest later gives the same ids, paths and order. A missing closing bracket in
   sectionName, orderIndex, title, summary, videoUrl, sourceType, storagePath, fileName,
   fileSizeBytes, durationMinutes (measured with ffprobe), freePreview (false), createdAt, updatedAt.
 - Firestore `courses/{courseId}`: if the course already exists, only `lessonCount`,
-  `totalDurationMinutes` and `updatedAt` are updated, and new lessons copy the course's status. If it
+  `totalDurationMinutes` and `updatedAt` are updated (its `sections` list is never changed), and new lessons copy the course's status. If it
   does not exist it is created as a `draft` (invisible to students; the app's rules only show
   published courses to non-staff).
 
